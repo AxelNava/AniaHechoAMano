@@ -394,3 +394,36 @@ L15 — Flags de entorno de los E2E reales y fin del secuestro global por 403 (2
   (`gentle-ai.review-acknowledged/v1`). El START rechazó el set de tres lentes como `lenses-invalid`
   y aceptó sólo `risk`, que es la pertinente para este cambio.
 - Commits: `1901c2b` (front, pusheado) y el del AppHost con los flags.
+
+L16 — Wizard público con sesión: paso Fecha alcanzable y nombre de la identidad (2026-11-16):
+- Cierra el trabajo abierto 3 de L15 (`pedidos-integracion-real:39` y `:145`). Dos defectos reales,
+  no flakiness:
+  1. **El paso Fecha era inalcanzable sin tiempo estimado.** `PedidoWizardView` pintaba un bloque
+     `role="alert"` en lugar de `PasoFecha` cuando `minutosFecha === null` (producto con
+     `tiempo_total_estimado_minutos = 0`, o fallo del cálculo) y además deshabilitaba
+     «Continuar»: el pedido no podía elegir fecha ni avanzar, así que nunca llegaba a enviarse.
+     Ahora el paso se muestra siempre; sin tiempo conocido aparece un aviso `role="status"`
+     (`pedido-fecha-sin-tiempo`) con «Reintentar cálculo», la disponibilidad se consulta con 0
+     minutos (sólo capacidad/anticipación) y «Continuar» se deshabilita únicamente mientras
+     carga. `PasoFecha.minutosTotales` pasa de `Number required >0` a `Number|null` opcional;
+     `null` y `0` significan lo mismo para el cliente (tiempo aún no confirmado).
+  2. **Con sesión el nombre se pedía igual y no era el que se persistía.**
+     `POST /api/pedidos/solicitud-autenticada` resuelve el cliente por la identidad OIDC, así
+     que el nombre escrito en el formulario se descartaba y la aserción del E2E sobre el nombre
+     tecleado no podía pasar. Nuevo `src/composables/orders/usePedidoNombreSesion.ts` (claim
+     `name` → `preferred_username` → `email` → `sub`, reflejado en el contacto del carrito);
+     `PasoContacto` recibe `nombreSesion` opcional y, con sesión, muestra el nombre en solo
+     lectura (`pedido-nombre-sesion`). Sin sesión el campo editable y la validación no cambian.
+- Tests: `src/__tests__/PasoFecha.spec.ts` (3) y `src/__tests__/PedidoWizardView.spec.ts` (7),
+  con RED observado contra las fuentes de HEAD (7 de 10 fallan; los 3 casos de «comportamiento
+  previo» pasan) y GREEN tras el cambio. El E2E real deja de asertar el nombre tecleado: lee el
+  cliente persistido por el backend (`GET /api/pedidos/:id`) y verifica que el cuerpo enviado
+  lleva el nombre de la identidad.
+- Verificación (2026-11-16): unit `350 passed | 3 skipped` (46 archivos), `type-check` OK,
+  `lint` OK; E2E real `auth-setup` 1/1 + `real-admin pedidos-integracion-real` 2/2 (los dos que
+  fallaban en L15, verdes con el stack de Aspire arriba).
+- Riesgo: ninguno de los 6 ítems (sin datos persistidos nuevos, sin guardas ni credenciales, sin
+  contrato externo —las props son internas del SPA—, sin concurrencia ni entrega, y los tests
+  cubren la regresión unit y de punta a punta).
+- Slice: 1 commit, 666 líneas insertadas (≈125 de fuente de aplicación; el resto son los dos
+  specs nuevos y el E2E). Cierra aquí el slice; la siguiente unidad arranca uno nuevo.

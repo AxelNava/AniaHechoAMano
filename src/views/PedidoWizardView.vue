@@ -14,6 +14,7 @@ import PasoConfirmar from "@/components/pedido/PasoConfirmar.vue";
 import { usePedidoCliente } from "@/composables/pedido/usePedidoCliente";
 import { usePedidoWizard } from "@/composables/pedido/usePedidoWizard";
 import { usePedidoMinutosPedido } from "@/composables/pedido/usePedidoMinutosPedido";
+import { usePedidoNombreSesion } from "@/composables/orders/usePedidoNombreSesion";
 import { usePedidoClienteStore } from "@/stores/pedidoClienteStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useLoadingButton } from "@/composables/useLoadingButton";
@@ -26,6 +27,12 @@ const authStore = useAuthStore();
 const cliente = usePedidoCliente();
 const wizard = usePedidoWizard();
 const minutosPedido = usePedidoMinutosPedido(cliente.lineas);
+const { autenticado: sesionIniciada, nombreSesion } = usePedidoNombreSesion();
+// Con sesión el nombre lo aporta la identidad: el paso Contacto lo muestra de
+// solo lectura en vez de pedirlo (el backend ignora lo escrito a mano).
+const nombreSesionVisible = computed(() =>
+  sesionIniciada.value && nombreSesion.value ? nombreSesion.value : null,
+);
 
 const minutosFecha = computed(() => {
   const total = minutosPedido.minutosTotales.value;
@@ -146,7 +153,10 @@ const enviar = async () => {
       <div
         class="rounded-2xl border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900"
       >
-        <PasoContacto v-if="wizard.pasoActualId.value === 'contacto'" />
+        <PasoContacto
+          v-if="wizard.pasoActualId.value === 'contacto'"
+          :nombre-sesion="nombreSesionVisible"
+        />
         <PasoDireccion v-else-if="wizard.pasoActualId.value === 'direccion'" />
         <template v-else-if="wizard.pasoActualId.value === 'fecha'">
           <div
@@ -157,17 +167,13 @@ const enviar = async () => {
           >
             Calculando el tiempo necesario para revisar la disponibilidad...
           </div>
-          <div
-            v-else-if="minutosPedido.error.value || minutosFecha === null"
-            class="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-200"
-            role="alert"
-          >
-            <p>{{ minutosPedido.error.value || "No pudimos calcular el tiempo del pedido." }}</p>
-            <Button variant="outline" type="button" @click="minutosPedido.reintentar">
-              Reintentar cálculo
-            </Button>
-          </div>
-          <PasoFecha v-else :minutos-totales="minutosFecha" />
+          <!-- Sin tiempo estimado el paso se muestra igual: la fecha se elige
+               ahora y el tiempo se confirma al cotizar. -->
+          <PasoFecha
+            v-else
+            :minutos-totales="minutosFecha"
+            @recalcular="minutosPedido.reintentar"
+          />
         </template>
         <PasoResumen v-else-if="wizard.pasoActualId.value === 'resumen'" />
         <PasoConfirmar v-else-if="wizard.pasoActualId.value === 'confirmar'" />
@@ -198,7 +204,7 @@ const enviar = async () => {
 
         <Button
           v-if="!wizard.esUltimoPaso.value"
-          :disabled="wizard.pasoActualId.value === 'fecha' && minutosFecha === null"
+          :disabled="wizard.pasoActualId.value === 'fecha' && minutosPedido.cargando.value"
           @click="continuar"
         >
           Continuar
