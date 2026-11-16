@@ -427,3 +427,14 @@ L16 — Wizard público con sesión: paso Fecha alcanzable y nombre de la identi
   cubren la regresión unit y de punta a punta).
 - Slice: 1 commit, 666 líneas insertadas (≈125 de fuente de aplicación; el resto son los dos
   specs nuevos y el E2E). Cierra aquí el slice; la siguiente unidad arranca uno nuevo.
+
+L17 — Cierre del slice del wizard, merge local y T3 delegado (2026-11-16, decisión del humano:
+«delegalo a la sesión de back-ania» y «merge a main… luego creas nueva rama, pero en local, no hay
+necesidad de hacer PR»):
+- `fix/pedido-wizard-sesion` fusionada en `main` con merge commit `860c7dc` (local; `main` queda 2
+  commits por delante de `origin/main`, sin push).
+- Rama nueva local `feature/chatbot-agente` desde `860c7dc` para las tareas que siguen del plan.
+- T3 (motor determinista de rangos, S4/S5/S6/S14) se delegó a la sesión `back-ania`
+  (`01a1e5a9-ca18-70c2-b5e6-8d62653b6c72`, repo `AniaHechoAMano_Backend`) con el detalle del plan,
+  el contexto de `CosteoService`, la columna `margen_ganancia_porcentaje` ya existente y la regla de
+  mínimo dos análogos o deriva. Esperando su reporte: `S#` cubiertos, commits y evidencia.
