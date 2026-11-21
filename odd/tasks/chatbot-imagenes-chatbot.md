@@ -43,8 +43,26 @@ S22 — «En los casos que el cliente solicite algo totalemnte ageno a lo que se
 > vamos a dirigirlo directamente al adminstrador».
 
 Nota de la exploración (P1, ver `## Log` L2): la cifra «más de 100 pesos» se interpreta como
-**100 MXN o menos = libre**; «más de 100 MXN o más de 4 horas» requiere anticipo. Confirmar humo
-al planificar T16.
+**100 MXN o menos = libre**; «más de 100 MXN o más de 4 horas» requiere anticipo. Confirmado por
+el humano en L4 (no hay contrarespuesta: el resto de la respuesta(a) no contradice la lectura).
+
+## Respuestas del humano a las incertidumbres (L4, 2026-11-21, verbatim): «Si, sobre la imagen, es
+evidencia del pedido, en los parecidos del pasado que el cliente haya pedido o a nivel general del
+mismo tipo, osea, si pide un desayuno, buscamos un desayuno lo que más se parezca o buscamos los
+componentes que puede llevar y en base a eso formular un aproximado que será confirmado por el
+administrador»
+
+Se extraen DOS decisiones operativas que afectan specs y tareas:
+
+S23 — La imagen enviada por el cliente queda como EVIDENCIA del pedido (se persiste y adjunta al
+> pedido resultante, como hoy hace `productos_pedido_imagenes` con `foto_referencia_url`).
+
+S24 — El «parecido» se busca primero en el HISTORIAL PROPIO del cliente (sus pedidos pasados) y,
+> después, a nivel general del mismo TIPO de producto («si pide un desayuno, buscamos un desayuno
+> lo que más se parezca») o por COMPONENTES que puede llevar; con eso se formula un aproximado que
+> el ADMINISTRADOR confirma (la cotización por imagen no se presenta como precio firme — va
+> alineada con S5 «presupuesto aproximado (un rango)» y el flujo COTIZANDO existente: rango =
+> estimación IA, precio firme lo fija la administradora).
 
 ## Tasks
 
@@ -81,9 +99,13 @@ al planificar T16.
   estas reglas (hoy depende solo de `requiere_anticipo` del producto).
 - **T17 · Orquestación del flujo completo.** Instrucción de sistema + tools nuevas/combinadas en el
   agente: fecha→agenda (ofrecer alternativa si ocupado)→análisis imagen→estimación con FTS→
-  rango (o precio exacto si «idéntico», preguntando primero; necesita tool de historial del
-  cliente con filtro `cliente_id`) → confirmación con cláusula de sustitución por equivalentes
-  (notas del cliente persistidas) → anticipo según T16. Ajenos al ofrecido → `derivar_a_asesor`.
+  rango (o precio exacto si «idéntico», preguntando primero; S24 crea la búsqueda en dos niveles:
+  primero historial del propio cliente y luego tipo general con análogos por componentes) →
+  estimación SIEMPRE presentada como aproximado sujeto a confirmación de la administradora (S24) →
+  confirmación con cláusula de sustitución por equivalentes
+  (notas del cliente persistidas) → anticipo según T16. La imagen queda adjunta al pedido
+  resultante (S23: evidencia, reutiliza `productos_pedido_imagenes`/`foto_referencia_url`). Ajenos
+  al ofrecido → `derivar_a_asesor`.
 - **T18 · Burbuja con imagen.** Adjuntar imagen en el compositor del panel (preview, tamaño
   máximo), envío multipart o data-URI según el contrato que T7/ T13 fije; visor en el hilo.
 - **T19 · Verificación de punta a punta.** Por S#: desayuno por foto con día ocupado (ofrece
@@ -151,5 +173,19 @@ la solicitud entró como exploración puntual en el doc de la feature anterior (
 `chatbot-atencion-cliente.md` + informe inline). Debería haber sido feature grande propia desde el
 arranque. Corregido: este documento (S15-S22, T13-T19) es ahora la fuente de verdad del flujo con
 imágenes; las citas quedan en ambos documentos y L26 del anterior apunta a este.
+
+L4 — Respuestas del humano a las incertidumbres (2026-11-21, verbatim: «Si, sobre la imagen, es
+evidencia del pedido, en los parecidos del pasado que el cliente haya pedido o a nivel general del
+mismo tipo, osea, si pide un desayuno, buscamos un desayuno lo que más se parezca o buscamos los
+componentes que puede llevar y en base a eso formular un aproximado que será confirmado por el
+administrador»):
+- La imagen es EVIDENCIA del pedido (S23): se persiste junto al pedido, no se descarta tras
+  cotizar.
+- La búsqueda de parecido es en DOS niveles (S24): primero historial propio del cliente; si no
+  hay, tipo general «lo que más se parezca» o por componentes. El aproximado SIEMPRE se confirma
+  por el administrador (rango IA ≠ precio firme — coherente con S5/S14 del plan anterior).
+- El umbral de 100 MXN queda como leído (≤100 libre). La medición de «más de 4 horas» queda
+  implícita por pedido (suma de `tiempo_total_estimado_minutos`), sujeta a calibración con la
+  administradora en T16.
 EOF
 mkdir -p odd/chatbot-imagenes-chatbot && true
