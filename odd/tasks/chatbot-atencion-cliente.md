@@ -548,6 +548,28 @@ condiciona el lado frontend del chat T7+ y T11):
   cierre T7; no mostrar precios fuera de `rango` y no reimplementar validación de horario (eso lo
   resuelve el backend).
 
+L23 — Revisión nativa del rango acumulado cerrada aprobada (2026-11-21):
+- Linaje `review-2f83efb03a1e41df`, tier medium, lentes risk/reliability (forecast de 2 corridas
+  autorizado por el humano), 18 archivos / 2.266 líneas, presupuesto 200 sin uso, base `e38ddb4`
+  committed-only. Revisores ejecutados vía `pi_host_relay` (nan/glm5.3-flash): risk ~169 s,
+  reliability ~241 s. **approved**; `acknowledge-approved` quemó la autoridad
+  (`gentle-ai.review-acknowledged/v1`). Entrega sigue bajo política ordinaria del repositorio.
+- 4 hallazgos informativos NO bloqueantes:
+  - R3-1 (WARNING, `PedidoWizardView.vue:207`): posible avance sin fecha en el camino de error.
+    **Descartado con evidencia** después de la revisión: `usePedidoWizard.ts:89-91` exige
+    `cliente.fechaSolicitada` para salir del paso Fecha, así que la validación ya lo cubre.
+  - R3-2 (SUGGESTION, `PasoFecha.vue:66-75`): al fallar el cálculo ya no se muestra el texto
+    específico de `minutosPedido.error`, sólo la nota genérica; fallo transitorio y producto de 0
+    minutos quedan indistinguibles para el usuario. Follow-up opcional.
+  - R3-3 (SUGGESTION, `useChatBubblePosition.ts:135-138`): un clic tras un resize persiste la
+    posición re-limitada y pisa silenciosamente la guardada (camino resize→clic sin cubrir por
+    tests). Ya documentado como desviación cosmetica en L20; el camino específico quedó anotado.
+  - R3-4 (SUGGESTION, `e2e/pedidos-integracion-real.spec.ts:130`): el E2E lee los minutos
+    estimados después de que el paso Fecha ya renderizó, así que la aserción puede fallar aunque el
+    comportamiento sea correcto (riesgo de flakiness en la prueba, no en la feature). Follow-up.
+- Cuando cerró la revisión, el árbol estaba limpio y el candidato quedaba consumido; no hay
+  transición de corrección para este candidato. Los hallazgos son trabajo posterior separado.
+
 L22 — Cambio de proveedor cerrado en el backend: NaN Builders (2026-11-21, mensaje de `ania-back`,
 commit `cc44224` en main local del backend, antes de T7; evidencia `odd/tasks/chatbot-agente.md`
 L8-L9 del backend):
