@@ -49,6 +49,40 @@ S13 — La primera entrega incluye consulta, cotización de personalizados y alt
 > "Todo: consulta + cotización custom + alta de pedido"
 
 S14 — El rango sale de un motor determinista con análogos y margen; el LLM no calcula precios.
+
+S15 — El cliente puede enviar una imagen al chatbot para pedir un producto igual («Hola ¿me podría
+realizar este desayuno?» + imagen) o cotizarla. Pedido verbatim (2026-11-21):
+> Ahora, agrega al chatbot que pueda funcionar con imagenes, el flujo que hará es el siguiente
+> El cliente llama al chatbot de la siguiente manera
+> Hola ¿me podría realizar este desayuno? (envia imagen) 
+> Primero es preguntar para cuando sería, si es un día ocupado o no, si es un día ocupado, lo mejor
+> sería ofrecer para otro día, si no lo quieren entonces no se hace el pedido
+> Si si se realiza entonces
+> En base a eso, los pasos a realizar es tomar esa imagen, analizarla, separar por componentes,
+> consultar en base de datos (realizar un FTS de las descripciones o tipo de productos) para así
+> poder dar primero una estimación
+
+S16 — Después de la estimación se ofrece un precio en rangos (mínimo/máximo) según el tipo de
+> desayuno identificado, a menos que el cliente pida que sea idéntico a otro desayuno ya tenido
+> (su precio exacto); para eso primero se pregunta al cliente.
+
+S17 — Con fecha y precio, se confirma fecha, precio y pedido exacto, con la aclaración de que si no
+> hay algunas cosas (se compran al momento) se sustituirán por equivalentes; si el cliente da
+>
+> detalles al respecto se dejan anotados.
+
+S18 — Este flujo aplica a todos los pedidos: piñatas, arreglos, cotizaciones (y desayunos).
+
+S19 — Antes de comprometer: pedir detalles del pedido y consultar el estado de la agenda (para no
+> saturar ni comprometerse de forma innecesaria).
+
+S20 — Todo pedido queda confirmado sólo con pago o anticipo del 50% por transferencia; si no es
+> posible, efectivo contactando al administrador — SÓLO para ese último paso. Excepciones de anticipo:
+> pedidos de 100 MXN o menos pasan libres; más de 100 MXN o más de 4 horas de esfuerzo requieren el
+> anticipo del 50%.
+
+S21 — Pedidos de productos totalmente ajenos a lo que se ofrece se derivan directamente al
+> administrador.
 > "Motor determinista con análogos y margen"
 
 ## Tasks
@@ -633,3 +667,16 @@ L8-L9 del backend):
 - Impacto en el frontend: cero para T8; el contrato de L21 sigue valiendo. Corrección: el aviso de
   falta de clave se lee de `LLM_API_KEY` (no `GEMINI_API_KEY`). El backend sigue con T6 y luego T7,
   y avisará el formato exacto de eventos SSE antes de que la burbuja dependa de él.
+
+L26 — Solicitud del flujo con imágenes (2026-11-21, pedido verbatim del humano en §S15-S21):
+- Alcance declarado: el chatbot acepta imágenes (desayunos y todos los tipos de pedido): pregunta
+  fecha → consulta agenda → analiza la imagen separando componentes → FTS de descripciones/tipos en
+  base de datos → estimación → rango min/máx (o precio exacto si pide «idéntico a otro», preguntando
+  primero) → confirmación con cláusula de sustitución por equivalentes (detalles del cliente
+  anotados) → pago/anticipo 50% (excepciones: ≤100 MXN libre; >100 MXN o >4 h requieren anticipo;
+  efectivo sólo el último paso, contactando al administrador) → pedidos ajenos derivados al admin.
+- El humano pidió primero «verifica lo que será necesario para tener este flujo funcionando»: esta
+  entrada es de verificación/prerequisitos, no de implementación inmediata.
+- Es tarea de backend principalmente (visión del LLM, FTS, agenda, anticipos) + burbuja (adjuntar
+  imagen). Coordinar con `ania-back` — su T7 puede remodelar el transporte de mensajes (SSE,
+  ¿multipart?).
