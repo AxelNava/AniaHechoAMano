@@ -503,6 +503,23 @@ L20 — T8 burbuja del chat cerrado (2026-11-21, worker `gentle-ai-worker`, comm
   — reactividad ante pérdida de sesión pineada por test), item 3 (el cascarón no inventa servicio,
   DTO ni endpoint — contrato real llega con T7), item 6 (sin E2E de navegador: el arrastre con
   PointerEvents reales y el foco del panel en Chrome quedan sin verificar en vivo).
+- Verificador independiente `gentle-ai-verify` (Risk: item 2, plan del assess con
+  `independentVerifier: true`, base `0db1124`, 10 archivos / 1318 líneas) — **VEREDICTO:
+  verificado**, sin hallazgos bloqueantes. Confirmados por sí mismo: suite `392 passed | 3
+  skipped`, `type-check` OK, `lint` OK (incluso en checkout prístino con `env -i`), enfocado 42/42,
+  y un probe propio de 25/25 contra los 31 registros reales del router: ninguna ruta con
+  `requiresAuth` sin `allowAnonymous` queda permitida; también storage corrupto (posición y
+  oculto), arrastre que no consume el clic y reactividad ante pérdida de sesión.
+- Probe de regresión adoptado del verificador y comiteado (`2ed9f7e`, 29 pruebas): pin de la regla
+  de ruta contra el router real, storage corrupto → valores por defecto, y burbuja montada con
+  sesión/pérdida de sesión. Suite final tras el probe: `421 passed | 3 skipped (424)`.
+- Hallazgos informativos (follow-ups opcionales, sin bloqueo): pinia en dev imprime warn de
+  inyección en suites que montan `App` sin plugins (degrada seguro a oculto); «sólo al soltar»
+  persiste también tras un simple clic (cosmético); la prueba de la regla de rutas contra el router
+  real quedó cerrada por el probe; viewport < 88 px no puede contener la burbuja (fuera de dominio);
+  preferencias por dispositivo, no por usuario; focus-trap del panel es alcance de T7; y quedó sin
+  verificar en vivo (sin navegador autorizado): arrastre con PointerEvents reales y foco del panel
+  en Chrome (item 6 de riesgo, same L20).
 - Límite de slice: la unidad quedó en 1240 líneas (pasó el ~400); siguiente unidad arranca slice
   nuevo. Siguiente tarea del plan por el lado frontend: T11 parcial (derivación a humano, espera
   backend) — el frente queda a la espera de T6/T7 del backend con el proveedor NaN Builders (L19).
