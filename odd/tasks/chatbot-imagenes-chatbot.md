@@ -68,7 +68,7 @@ S24 — El «parecido» se busca primero en el HISTORIAL PROPIO del cliente (sus
 
 | ID | Specs | Repo | Ruta | Commit |
 | -- | ----- | ---- | ---- | ------ |
-| T13 | S15, S17, S23, S24 | backend | worker | — |
+| T13 | S15, S17, S23, S24 | backend | worker | `eccc658` (S23 diferida a T17) |
 | T14 | S17 | backend | inline | — |
 | T15 | S16, S20 | backend | inline | — |
 | T16 | S21 | backend | worker | — |
@@ -192,3 +192,27 @@ mkdir -p odd/chatbot-imagenes-chatbot && true
 L5 — T13 encargada a `ania-back` (2026-11-21, decisión del humano: «Si, encargale primero el t13»):
 - Antes que T6/T7 en su cola: su elección. El encargo incluye S15/S17/S23/S24, el detalle del doc y
   las dos vía técnicas de imagen a probar (base64 primero por la incertidumbre de docs NaN).
+
+L6 — T13 cerrada en el backend (2026-11-21, reporte de `ania-back`, verificado en su repo:
+commit `eccc658` en main local, doc propio `odd/tasks/chatbot-analisis-imagenes.md` L3/L4):
+- **S15/T13.1**: `ImagenMensaje { fuente:'datos'|'url', contenido }` en el contrato neutral
+  (`modelo.client.ts:27-41`); `ClienteOpenAiCompatible` traduce a content-parts (text + `image_url`,
+  data-URI viaja como url del part) SOLO cuando el turno lleva imágenes — sin imágenes el mensaje
+  sale byte-idéntico (regresión con test dedicado + 16 specs previos del cliente en verde).
+- **S17/T13.2**: tool `AnalizarImagenTool` — instrucción de análisis con JSON puro, parseo tolerante
+  a vallas, DTO class-validator con whitelist sobre la SALIDA del modelo, hasta 5 candidatos del
+  catálogo sin precios (búsqueda `contains insensitive`; T14 la reemplaza por FTS).
+- **S24 sembrada**: la tool recibe `cliente_id` y devuelve componentes/`tipo_estimado` como insumo
+  de la búsqueda en dos niveles — la orquestación completa es de T17. **S23 diferida por contrato**:
+  la imagen como evidencia del pedido se persiste en T17 (`productos_pedido_imagenes`/
+  `foto_referencia_url`); nada persiste acá. `es_ajeno_al_negocio` (S22) sale en la respuesta de la
+  tool; la derivación real queda para T17.
+- Verificación del backend: TDD con RED observado por unidad (visión: 5 failed→GREEN; suite
+  completa `434 passed | 6 skipped`, +24 sobre 410; build OK, lint OK, tsc limpio). Honesto: 1 fallo
+  transitorio no identificado en la primera corrida completa (3 siguientes verdes) — anotado como
+  posible flaky a vigilar.
+- Límites: prueba live de visión contra NaN espera `LLM_API_KEY` (en AppHost, pendiente del
+  humano); data-URI elegido porque las GPUs de NaN son remotas y no alcanzan `localhost:3001/uploads`
+  — la URL pública queda soportada para despliegue. Para T18, el contrato cliente→backend lo fija
+  T7; candidato natural: data-URI en el POST, NO multipart como definitivo.
+- El backend sigue con T7 (formato SSE avisará antes de acoplar la burbuja).
