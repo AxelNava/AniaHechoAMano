@@ -570,6 +570,34 @@ L23 — Revisión nativa del rango acumulado cerrada aprobada (2026-11-21):
 - Cuando cerró la revisión, el árbol estaba limpio y el candidato quedaba consumido; no hay
   transición de corrección para este candidato. Los hallazgos son trabajo posterior separado.
 
+L24 — Follow-ups R3-2 y R3-4 atendidos (2026-11-21, decisión del humano: «si, atiendelos»;
+commit `99cf230`, 64 líneas en 7 archivos):
+- **R3-2** cerrado: `PasoFecha` recibe `errorCalculo` opcional y muestra el texto del fallo dentro
+  del aviso sin tiempo (`role="alert"`, `data-testid="pedido-fecha-error-calculo"`), añadido a la
+  nota existente (no la reemplaza): «No pudimos obtener un tiempo válido… Intentalo de nuevo».
+  Hallazgo incorporado en el camino: el composable trataba un total de 0 minutos como fallo del
+  cálculo, así que un producto legítimamente sin tiempo definido habría mostrado la alerta — la
+  regla nueva es que 0 es una respuesta válida que deja `minutosTotales=null` SIN error
+  (`usePedidoMinutosPedido.ts`); pineado con test propio (RED observado). discovería del chequeo
+  diferencial obligatorio, no buscado.
+- **R3-4** cerrado: el E2E `TAL CUAL` lee `minutosEstimadosProducto` antes de navegar (dato estático
+  del producto) y espera a que el indicador «Calculando el tiempo…» desaparezca antes de asertar el
+  aviso (`toHaveCount(0)` con timeout): la ventana de carrera que reportó el revisor queda cubierta.
+- **Incidente de infraestructura diagnosticado aparte** (regla 6): con el diff aplicado, el E2E
+  `MODIFICACIÓN` quedó trabado en «Procesando...» tras el POST de fotos (backend 201 verificado en
+  el log OTel, sin pageerror ni console.error, promesa del upload que nunca resuelve; bisecado a la
+  vista, no al composable ni al paso). Causa resuelta por evidencia: estado sucio del HMR del dev
+  server compartido — los ciclos de stash del chequeo diferencial invalidaron módulos con marcas
+  `?t=` mezclando versiones; el stack se reinició (coordinado con `ania-back`) y con el server
+  limpio la misma prueba pasó 2/2 con diff y 3/3 en la corrida final con el código limpio. Los
+  marcadores de debug y la captura de consola usados para el diagnóstico quedaron removidos antes
+  del commit; el E2E pasa sin ellos.
+- Verificación: unit `424 passed | 3 skipped (427)` (4 tests nuevos), `type-check` OK, `lint` OK;
+  E2E real `auth-setup` + `TAL CUAL` + `MODIFICACIÓN` 3/3 con el stack de Aspire reiniciado.
+- Riesgo: ninguna regla nueva toca datos persistidos, guardas, contratos externos ni concurrencia;
+  el re-render del aviso queda cubierto por unit (alert aparece sólo con fallo real) y por E2E
+  (`alert` count 0 en el camino 0 minutos).
+
 L22 — Cambio de proveedor cerrado en el backend: NaN Builders (2026-11-21, mensaje de `ania-back`,
 commit `cc44224` en main local del backend, antes de T7; evidencia `odd/tasks/chatbot-agente.md`
 L8-L9 del backend):
