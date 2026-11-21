@@ -87,6 +87,20 @@ describe("PasoFecha — el paso sigue disponible sin tiempo estimado", () => {
     expect(wrapper.emitted("recalcular")).toHaveLength(1);
   });
 
+  it("muestra el fallo del cálculo en el aviso cuando hubo error", async () => {
+    const wrapper = mount(PasoFecha, {
+      props: {
+        minutosTotales: null,
+        errorCalculo: "No pudimos obtener un tiempo válido para revisar la disponibilidad.",
+      },
+    });
+    await flushPromises();
+
+    const avisoError = wrapper.get('[data-testid="pedido-fecha-error-calculo"]');
+    expect(avisoError.attributes("role")).toBe("alert");
+    expect(avisoError.text()).toContain("No pudimos obtener un tiempo válido");
+  });
+
   it("con un tiempo conocido solo muestra el calendario (comportamiento previo)", async () => {
     const wrapper = montar(120);
     await flushPromises();

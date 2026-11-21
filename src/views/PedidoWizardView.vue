@@ -172,6 +172,7 @@ const enviar = async () => {
           <PasoFecha
             v-else
             :minutos-totales="minutosFecha"
+            :error-calculo="minutosPedido.error.value"
             @recalcular="minutosPedido.reintentar"
           />
         </template>

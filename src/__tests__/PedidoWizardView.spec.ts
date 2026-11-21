@@ -208,6 +208,24 @@ describe("PedidoWizardView — el paso Fecha no se bloquea sin tiempo estimado",
     expect(getProductOrderOptions).toHaveBeenCalledTimes(2);
   });
 
+  it("muestra el texto del error del cálculo en el aviso del paso Fecha", async () => {
+    getProductOrderOptions
+      .mockRejectedValueOnce(new Error("500"))
+      .mockRejectedValueOnce(new Error("500"));
+    usePedidoCliente().agregarLinea(productoFijo());
+    const wrapper = await montarWizard();
+
+    await irAlPasoFecha(wrapper);
+    // El reintento también falla: el aviso distingue el fallo del caso 0/min.
+    const reintentar = botonPorTexto(wrapper, "Reintentar cálculo");
+    await reintentar.trigger("click");
+    await flushPromises();
+
+    const aviso = wrapper.get('[data-testid="pedido-fecha-error-calculo"]');
+    expect(aviso.attributes("role")).toBe("alert");
+    expect(aviso.text()).toContain("No pudimos obtener un tiempo válido");
+  });
+
   it("con un tiempo conocido no muestra el aviso (comportamiento previo)", async () => {
     getProductOrderOptions.mockResolvedValue({ id: 249, tiempo_total_estimado_minutos: 120 });
     usePedidoCliente().agregarLinea(productoFijo());

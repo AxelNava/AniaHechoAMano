@@ -104,6 +104,10 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
     request,
   }) => {
     const producto: ProductoApi = await descubrirProductoTalCual(request);
+    // Minutos estimados públicos del producto, leídos antes de navegar: es el
+    // dato estático que el cálculo del wizard va a consumir, no un estado del
+    // cliente que pueda cambiar después del render.
+    const minutosEstimados = await minutosEstimadosProducto(request, producto.id);
 
     // 1) Catálogo real → card del producto → detalle (navegación end-to-end).
     await page.goto(`/categoria/${SLUG_PINATAS}`);
@@ -125,9 +129,13 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
     // El paso Fecha debe ser alcanzable aunque el producto no tenga tiempo
     // estimado (0 min): el aviso es informativo y nunca un bloqueo con alerta.
     await expect(page.getByRole("heading", { name: "¿Para cuándo la quieres?" })).toBeVisible();
+    // El cálculo del cliente puede asentarse después del primer render: espera
+    // a que el indicador de cálculo desaparezca antes de asertar el aviso.
+    await expect(
+      page.getByText("Calculando el tiempo necesario", { exact: false }),
+    ).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled();
-    const minutosEstimados = await minutosEstimadosProducto(request, producto.id);
     await expect(page.getByTestId("pedido-fecha-sin-tiempo")).toHaveCount(
       minutosEstimados === 0 ? 1 : 0,
     );

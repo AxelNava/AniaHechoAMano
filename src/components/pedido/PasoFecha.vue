@@ -13,8 +13,10 @@ const props = withDefaults(
   defineProps<{
     /** Minutos estimados totales; `null` o `0` = aún no hay tiempo confirmado. */
     minutosTotales?: number | null;
+    /** Texto del fallo del cálculo del tiempo, si lo hubo y ya no se está reintentando. */
+    errorCalculo?: string | null;
   }>(),
-  { minutosTotales: null },
+  { minutosTotales: null, errorCalculo: null },
 );
 const emit = defineEmits<{
   (e: "recalcular"): void;
@@ -67,6 +69,10 @@ const seleccionarSugerencia = (dia: string) => {
       <p class="mt-1">
         Puedes elegir la fecha ahora. El tiempo de elaboración y la fecha de entrega se confirman al
         cotizar.
+      </p>
+      <p v-if="errorCalculo" class="mt-2" role="alert" data-testid="pedido-fecha-error-calculo">
+        {{ errorCalculo }}
+        La confirmación de tiempo vuelve a intentarlo al recalcular o al cotizar.
       </p>
       <Button variant="outline" type="button" class="mt-3" @click="emit('recalcular')">
         Reintentar cálculo

@@ -57,6 +57,17 @@ describe("usePedidoMinutosPedido", () => {
     expect(minutos.cargando.value).toBe(false);
   });
 
+  it("un total de 0 minutos no es un error: queda sin tiempo confirmado", async () => {
+    getProductOrderOptions.mockResolvedValue(info(1, 0));
+    const minutos = usePedidoMinutosPedido(ref([linea(1, "a")]));
+
+    await minutos.hidratar();
+
+    expect(minutos.minutosTotales.value).toBeNull();
+    expect(minutos.error.value).toBe("");
+    expect(minutos.cargando.value).toBe(false);
+  });
+
   it("permite reintentar después de un fallo", async () => {
     getProductOrderOptions.mockResolvedValueOnce(null).mockResolvedValueOnce(info(1, 25));
     const minutos = usePedidoMinutosPedido(ref([linea(1, "a")]));
