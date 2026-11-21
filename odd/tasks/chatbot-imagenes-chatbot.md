@@ -68,11 +68,11 @@ S24 — El «parecido» se busca primero en el HISTORIAL PROPIO del cliente (sus
 
 | ID | Specs | Repo | Ruta | Commit |
 | -- | ----- | ---- | ---- | ------ |
-| T13 | S15, S17 | backend | worker | — |
+| T13 | S15, S17, S23, S24 | backend | worker | — |
 | T14 | S17 | backend | inline | — |
 | T15 | S16, S20 | backend | inline | — |
 | T16 | S21 | backend | worker | — |
-| T17 | S15-S20, S22 | backend | inline | — |
+| T17 | S15-S20, S22-S24 | backend | inline | — |
 | T18 | S15 | frontend | inline | — |
 | T19 | todas | ambos | verify | — |
 
@@ -189,3 +189,6 @@ administrador»):
   administradora en T16.
 EOF
 mkdir -p odd/chatbot-imagenes-chatbot && true
+L5 — T13 encargada a `ania-back` (2026-11-21, decisión del humano: «Si, encargale primero el t13»):
+- Antes que T6/T7 en su cola: su elección. El encargo incluye S15/S17/S23/S24, el detalle del doc y
+  las dos vía técnicas de imagen a probar (base64 primero por la incertidumbre de docs NaN).
