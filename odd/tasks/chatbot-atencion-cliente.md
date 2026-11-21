@@ -547,3 +547,25 @@ condiciona el lado frontend del chat T7+ y T11):
   `enviarMensaje(mensaje, historial) → Promise<RespuestaBot>`) con mock, acoplándose al real cuando
   cierre T7; no mostrar precios fuera de `rango` y no reimplementar validación de horario (eso lo
   resuelve el backend).
+
+L22 — Cambio de proveedor cerrado en el backend: NaN Builders (2026-11-21, mensaje de `ania-back`,
+commit `cc44224` en main local del backend, antes de T7; evidencia `odd/tasks/chatbot-agente.md`
+L8-L9 del backend):
+- `ClienteOpenAiCompatible` (`src/agente-bot/openai-compatible.client.ts`): `POST {LLM_BASE_URL}/
+  chat/completions` con Bearer y function calling estándar OpenAI (assistant+`tool_calls`,
+  `role:"tool"` con `tool_call_id`). Toda la traducción al proveedor vive sólo ahí: tools,
+  orquestador y el contrato «ejecutar nunca lanza» + validación de brief quedaron intactos.
+- El núcleo pasa a `ClienteModelo` (`src/agente-bot/modelo.client.ts`): contrato interno neutral,
+  sin nombre de proveedor en el dominio.
+- Config por entorno (nada hardcodeado): `LLM_API_KEY` (obligatoria), `LLM_BASE_URL` (default
+  `https://api.nan.builders/v1`, tolera slash final), `LLM_MODEL` (default `deepseek-v4-flash`).
+  `GEMINI_API_KEY`/`GEMINI_MODEL` quedan OBSOLETEAS: la clave que provisione el humano en el
+  AppHost es **LLM_API_KEY**.
+- Verificación del backend: agente-bot 49/49 (spec nueva de 16 tests, RED observado), suite 410
+  passed | 6 skipped (baseline T5 404+6), build y tsc OK, lint OK. Telemetría pendiente intacta.
+- Hallazgo preexistente registrado (no de este cambio): `tsc --noEmit` falla en
+  `src/productos/importacion/importacion.service.spec.ts` (TS1470, `import.meta` en CommonJS;
+  entró con `d831e4b`) — trabajo abierto del backend.
+- Impacto en el frontend: cero para T8; el contrato de L21 sigue valiendo. Corrección: el aviso de
+  falta de clave se lee de `LLM_API_KEY` (no `GEMINI_API_KEY`). El backend sigue con T6 y luego T7,
+  y avisará el formato exacto de eventos SSE antes de que la burbuja dependa de él.
