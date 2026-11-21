@@ -598,6 +598,20 @@ commit `99cf230`, 64 líneas en 7 archivos):
   el re-render del aviso queda cubierto por unit (alert aparece sólo con fallo real) y por E2E
   (`alert` count 0 en el camino 0 minutos).
 
+L25 — Revisión nativa de la unidad de follow-ups cerrada aprobada (2026-11-21):
+- Linaje `review-761df1347ebdbc36`, tier medium, lente reliability (1 corrida autorizada por el
+  humano), 8 archivos / 118 líneas, presupuesto 59 sin uso, base `5149da9` committed-only.
+  **approved** y `acknowledge-approved` quemó la autoridad (`gentle-ai.review-acknowledged/v1`).
+- 2 hallazgos informativos NO bloqueantes:
+  - R3-001 (WARNING): con la guard nueva, un total NEGATIVO (datos corruptos, fuera de dominio del
+    API) queda silenciosamente como `null` (igual que 0) en vez de ir al camino de error con
+    reintento. Sigue sin renderizar alerta falsa; el swallow silencioso es un follow-up opcional.
+  - R3-002 (SUGGESTION): el binding `:error-calculo` pasa `minutosPedido.error` sin gatear por
+    `cargando`; si alguna vez `hidratar` no limpiara el error al empezar, habría texto viejo bajo el
+    indicador de carga durante un reintento. Hoy `hidratar` limpia `error=""` al inicio (línea 12),
+    así que es cosmético y latente; anotado como seguimiento.
+- El candidato queda consumido; los hallazgos son trabajo posterior separado, no reabren revisión.
+
 L22 — Cambio de proveedor cerrado en el backend: NaN Builders (2026-11-21, mensaje de `ania-back`,
 commit `cc44224` en main local del backend, antes de T7; evidencia `odd/tasks/chatbot-agente.md`
 L8-L9 del backend):
