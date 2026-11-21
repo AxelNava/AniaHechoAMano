@@ -523,3 +523,27 @@ L20 — T8 burbuja del chat cerrado (2026-11-21, worker `gentle-ai-worker`, comm
 - Límite de slice: la unidad quedó en 1240 líneas (pasó el ~400); siguiente unidad arranca slice
   nuevo. Siguiente tarea del plan por el lado frontend: T11 parcial (derivación a humano, espera
   backend) — el frente queda a la espera de T6/T7 del backend con el proveedor NaN Builders (L19).
+
+L21 — Contrato del bot fijado por `ania-back` (2026-11-21, mensaje de la sesión del backend,
+condiciona el lado frontend del chat T7+ y T11):
+- Reparto confirmado: backend se queda T6 (persistencia), T7 (endpoint, registra `AgenteBotModule`
+  en `app.module.ts`) y los lados backend de T9/T10/T11; su árbol tiene telemetría sin confirmar
+  (`src/logging/`, telemetry, CLAUDE/README) que es tarea separada — no tocar.
+- `POST /api/bot/mensajes` con `Authorization: Bearer` obligatorio (sin sesión → 401
+  ProblemDetails); el frontend pide el token vía `authStore.getAccessToken` (renovación silenciosa).
+- DTO `RespuestaBotDto` (ya existe en `src/agente-bot/` del backend):
+  `{ mensaje, rango?, herramientas_usadas[], derivar_a_asesor }` con `rango = { disponible,
+  precio_minimo, precio_maximo, moneda, aproximado, fuente, analogos_usados }`. La UI muestra sólo
+  el rango aproximado; nunca hay precio final ni costos en ninguna respuesta (S4/S14).
+- `derivar_a_asesor: true` → invitación a hablar con la administradora; HANDOFF y panel llegan con
+  T11.
+- Errores siempre ProblemDetails (RFC 7807); copy a anticipar: 401 (relogin), 429 (throttler, T7),
+  validación «el asistente no está configurado» (código exacto lo confirma el backend al cerrar
+  T7).
+- Streaming: SSE sobre POST — `EventSource` NO sirve (sólo GET); leer el stream con `fetch`
+  (ReadableStream). El formato exacto de eventos lo fija el backend al diseñar T7; mientras tanto
+  NO modelarlo como definitivo. El evento final de cada turno es el DTO de arriba.
+- Sugerencia adoptada para el frontend: encapsular el servicio detrás de una interfaz propia (p. ej.
+  `enviarMensaje(mensaje, historial) → Promise<RespuestaBot>`) con mock, acoplándose al real cuando
+  cierre T7; no mostrar precios fuera de `rango` y no reimplementar validación de horario (eso lo
+  resuelve el backend).
