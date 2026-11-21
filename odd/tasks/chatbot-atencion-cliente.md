@@ -40,7 +40,9 @@ Decisiones del humano (respondidas el 2026-11-09):
 S11 — Se arregla el login OIDC del SPA antes del bot.
 > "Arreglar OIDC primero (recomendado)"
 
-S12 — El proveedor de LLM es Google Gemini.
+S12 — (Cambio L19) El proveedor de LLM es NaN Builders (`https://api.nan.builders/v1`, API
+OpenAI-compatible, clave `sk-...`), «por ahora»: configurable por entorno (proveedor, base URL,
+modelo, clave). Google Gemini queda como decisión histórica sustituida.
 > "Google Gemini"
 
 S13 — La primera entrega incluye consulta, cotización de personalizados y alta de pedido.
@@ -55,12 +57,12 @@ S14 — El rango sale de un motor determinista con análogos y margen; el LLM no
 | -- | ----- | ---- | ---- | ------ |
 | T1 | S11 | frontend | inline | `73a6807`, `8830415` |
 | T2 | S8, S11 | AniaIdentity | inline | verificado en vivo (L10) |
-| T3 | S4, S5, S6, S14 | backend | worker | — |
-| T4 | S7, S14 | backend | inline | — |
-| T5 | S1, S10, S12, S14 | backend | worker | — |
+| T3 | S4, S5, S6, S14 | backend | worker | `4197701`, `00bf26c`, docs `53056e6` |
+| T4 | S7, S14 | backend | inline | `3c19abf`, `27b992a`, docs `4298b32`, `8715586` |
+| T5 | S1, S10, S12, S14 | backend | worker | `b59fcb2`, docs `2c92c4c` |
 | T6 | S7 | backend | inline | — |
 | T7 | S1, S10 | backend | inline | — |
-| T8 | S8, S9 | frontend | worker | — |
+| T8 | S8, S9 | frontend | worker | `e43da97` |
 | T9 | S2, S3 | backend | inline | — |
 | T10 | S5, S6 | backend | inline | — |
 | T11 | S2, S8 | backend + frontend | inline | — |
@@ -438,3 +440,69 @@ necesidad de hacer PR»):
   (`01a1e5a9-ca18-70c2-b5e6-8d62653b6c72`, repo `AniaHechoAMano_Backend`) con el detalle del plan,
   el contexto de `CosteoService`, la columna `margen_ganancia_porcentaje` ya existente y la regla de
   mínimo dos análogos o deriva. Esperando su reporte: `S#` cubiertos, commits y evidencia.
+
+L18 — Cierre de T3, T4 y T5 en el backend (2026-11-21, verificado por este session vía el repo
+`AniaHechoAMano_Backend`, rama `main` local adelante 9 de `origin/main`):
+- **T3** (`4197701` motor determinista de rangos, `00bf26c` servicio de cotización con análogos y
+  margen calibrado, docs `53056e6`) y **T4** (`3c19abf` migración Prisma de configuración del bot,
+  `27b992a` horario de atención y servicio de configuración, docs `4298b32`, `8715586`) cerrados con
+  evidencia en `odd/tasks/chatbot-{rangos-precio,configuracion-bot}.md` del backend.
+- **T5** cerrado (`b59fcb2` agente con tool-calling sobre Gemini y tools deterministas, docs
+  `2c92c4c`). La verificación independiente (`gentle-ai-verify`, Risk: item 2) dio «cambios
+  requeridos» y la corrección quedó aplicada y verificada: `brief` con `@IsDefined()`+
+  `@IsNotEmptyObject()` (un `functionCall` con `{}` ya no revienta la tool), el orquestador captura
+  fallos de tool y el turno sobrevive derivando tras dos fallos, y `herramientas_usadas` sólo
+  registra tools existentes. Suite backend `404 passed | 6 skipped`, lint, build y `tsc` OK.
+- Abierto de T5: `GEMINI_API_KEY` no provisionada en el AppHost (trabajo del humano);
+  `AgenteBotModule` sin registrar en `app.module.ts` hasta T7; prosa del modelo sin filtrar y S10
+  sin test dedicado quedan como límites documentados para T7.
+- La sesión de backend tiene trabajo propio sin confirmar (`main`: CLAUDE.md, README.md,
+  package.json, telemetry, tarea separada `otel-logs-aspire`): el backend queda como territorio
+  exclusivo de esa sesión; T6/T7 le siguen ahí.
+- Este session retoma el plan por el frente frontend: **T8 (burbuja, S8/S9)**, que no depende de T7.
+
+L19 — Cambio de proveedor LLM: NaN Builders (2026-11-21, decisión del humano, verbatim:
+> Para lo del LLM a usar, por ahora, configuralo para usar nan
+> builders
+
+).
+- NaN Builders (`nan.builders`): clúster comunitario de GPUs compartidas detrás de una API
+  OpenAI-compatible — base URL `https://api.nan.builders/v1` + API key propia (`sk-...`); sirve
+  modelos abiertos (p. ej. `deepseek-v4-flash`, recomendado por sus docs para arrancar). «Por
+  ahora": el cambio ha de ser reversible/configurable — proveedor, base URL, modelo y clave por
+  variables de entorno, sin hardcodear Gemini ni NaN.
+- Sustituye la decisión S12 (Google Gemini, cuestionario del 2026-11-09). El tool-calling que T5
+  construyó sobre el SDK de Gemini debe probarse equivalente vía la API OpenAI-compatible
+  (function calling estándar), o ajustarse si hay diferencias.
+- La implementación del cambio pertenece a `ania-back` (sesión `01a1fef1-c7df-77a2-9fd8-b6f8633a595c`):
+  es su módulo `agente-bot` y su árbol. La clave de API la provisiona el humano en el AppHost
+  (cierra la pendiente de T5 sobre `GEMINI_API_KEY`, que pasa a obsoleta).
+
+L20 — T8 burbuja del chat cerrado (2026-11-21, worker `gentle-ai-worker`, commit `e43da97`,
+1240 líneas en 9 archivos, en `feature/chatbot-agente`):
+- Cubre S8 (visible y utilizable sólo con sesión, reusando `authStore.authenticated` sin bifurcar
+  lógica de auth) y S9 (flotante arrastrable, posición en `localStorage`, ocultable, visible sólo
+  en rutas públicas). Montado global en `src/App.vue` (la raíz sigue siendo composition surface).
+- Piezas: `ChatBubble.vue` (composición y gating doble sesión+ruta), `ChatPanel.vue` (`role="dialog"`,
+  `aria-labelledby`, foco al abrir, slots `mensajes`/`compositor` preparados para T7),
+  `useChatBubbleVisibility.ts` (regla pura `esRutaPermitidaParaChat` contra los `meta` reales del
+  router; oculto en `/admin/*`, `/auth/*`, `/login`, `/register`, `/sin-permisos`, `/settings/*` y
+  en rutas `requiresAuth` sin `allowAnonymous`), `useChatBubblePosition.ts` (`useDraggable` con
+  clamp en mover/fin/resize; persistencia `ania_chat_burbuja_posicion` sólo al soltar),
+  `useChatPanel.ts` (abierto/cerrado + Escape con `useEventListener`).
+- TDD: RED observado contra HEAD (3 specs fallidos por módulos inexistentes), luego un rojo real
+  capturado (el foco no volvía al botón tras Escape; corregido con `watch(…, { flush: "post" })`),
+  GREEN 42/42 y App.spec preexistente sin tocar (la burbuja se degrada a oculta sin Pinia/router).
+- Desviaciones documentadas del detalle del plan: (a) «Mostrar asistente» reescribe la preferencia
+  oculta a `false` explícitamente; (b) un resize NO reescribe la posición guardada, sólo re-limita
+  en memoria; (c) el panel se ancla con banderas arriba/abajo-izq/der derivadas de la posición.
+- Verificación del coordinator: `vitest run` enfocado 42/42 (1.07s) observado inline; del worker:
+  suite completa `392 passed | 3 skipped (395)` (49 archivos), `type-check` OK, `lint` OK.
+- Riesgos: item 1 (dos claves novas de localStorage — preferencias cosméticas del dispositivo, sin
+  PII; parseo que valida forma y finitud), item 2 (visibilidad depende de `authStore.authenticated`
+  — reactividad ante pérdida de sesión pineada por test), item 3 (el cascarón no inventa servicio,
+  DTO ni endpoint — contrato real llega con T7), item 6 (sin E2E de navegador: el arrastre con
+  PointerEvents reales y el foco del panel en Chrome quedan sin verificar en vivo).
+- Límite de slice: la unidad quedó en 1240 líneas (pasó el ~400); siguiente unidad arranca slice
+  nuevo. Siguiente tarea del plan por el lado frontend: T11 parcial (derivación a humano, espera
+  backend) — el frente queda a la espera de T6/T7 del backend con el proveedor NaN Builders (L19).
