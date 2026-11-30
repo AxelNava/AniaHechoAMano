@@ -41,8 +41,10 @@ export function usePedidoMinutosPedido(lineas: MaybeRefOrGetter<readonly PedidoC
         }),
       );
       const total = minutosPorProducto.reduce((suma, minutos) => suma + minutos, 0);
-      if (!Number.isFinite(total) || total <= 0) throw new Error(mensajeError);
-      if (solicitudActual === solicitud) minutosTotales.value = total;
+      if (!Number.isFinite(total)) throw new Error(mensajeError);
+      // Un total de 0 es una respuesta válida del producto (sin tiempo definido):
+      // queda como «sin tiempo confirmado», no como fallo del cálculo.
+      if (solicitudActual === solicitud) minutosTotales.value = total > 0 ? total : null;
     } catch {
       if (solicitudActual === solicitud) error.value = mensajeError;
     } finally {

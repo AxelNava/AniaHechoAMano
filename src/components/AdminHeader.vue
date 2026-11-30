@@ -24,6 +24,7 @@ const menuItems = [
   { name: "Solicitudes", href: "/admin/solicitudes" },
   { name: "Historial de Pedidos", href: "/admin/orders" },
   { name: "Agenda", href: "/admin/agenda" },
+  { name: "Conversaciones", href: "/admin/conversaciones" },
   { name: "Perfil", href: "/settings/profile" },
 ];
 </script>

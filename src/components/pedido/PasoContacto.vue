@@ -14,6 +14,18 @@ import type { TipoRedSocial } from "@/types/orders/createPedidoPublicoDto";
 // Paso "Contacto" del wizard: edita directamente el contacto del carrito
 // compartido (store) vía el composable. Responsabilidad única: capturar cómo
 // contactar al cliente. La validación la centraliza `usePedidoWizard`.
+//
+// Con sesión iniciada el nombre lo aporta la identidad OIDC: el backend resuelve
+// el cliente vinculado e ignora un nombre escrito a mano, así que aquí se
+// muestra de solo lectura en lugar de pedirlo.
+const props = withDefaults(
+  defineProps<{
+    /** Nombre de la identidad OIDC; si viene, el nombre no se edita. */
+    nombreSesion?: string | null;
+  }>(),
+  { nombreSesion: null },
+);
+
 const { contacto } = usePedidoCliente();
 
 const REDES: { valor: TipoRedSocial; etiqueta: string }[] = [
@@ -40,8 +52,21 @@ const onTipoRedSocial = (valor: unknown) => {
 
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <div class="space-y-1.5">
-        <Label for="contacto-nombre">Nombre *</Label>
-        <Input id="contacto-nombre" v-model="contacto.nombre" placeholder="Tu nombre" />
+        <template v-if="props.nombreSesion">
+          <Label for="contacto-nombre-sesion">Nombre</Label>
+          <p
+            id="contacto-nombre-sesion"
+            data-testid="pedido-nombre-sesion"
+            class="text-text-page text-sm font-medium"
+          >
+            {{ props.nombreSesion }}
+          </p>
+          <p class="text-text-page2 text-xs">Usamos el nombre de tu cuenta.</p>
+        </template>
+        <template v-else>
+          <Label for="contacto-nombre">Nombre *</Label>
+          <Input id="contacto-nombre" v-model="contacto.nombre" placeholder="Tu nombre" />
+        </template>
       </div>
 
       <div class="space-y-1.5">

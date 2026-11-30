@@ -1,6 +1,9 @@
+import type { APIRequestContext, Page } from "@playwright/test";
 import { test, expect } from "./helpers/realTest";
-import { llenarContacto, llenarDireccion, clickContinuar } from "./helpers/pedidoForm";
+import { llenarDireccion, clickContinuar } from "./helpers/pedidoForm";
+import { realBearerHeaders } from "./helpers/oidc";
 import {
+  API_BASE,
   MARCA_E2E,
   SLUG_PINATAS,
   IMAGEN_FIXTURE,
@@ -32,6 +35,66 @@ import {
 //   E2E_SLUG, E2E_API_URL.
 // ────────────────────────────────────────────────────────────────────────────
 
+// ────────────────────────────────────────────────────────────────────────────
+// Helpers del wizard con SESIÓN OIDC (estos proyectos instalan una sesión real).
+// ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * El paso Contacto muestra el nombre de la identidad de solo lectura: el
+ * backend resuelve el cliente vinculado al usuario, así que un nombre escrito a
+ * mano se descartaría. Devuelve el nombre mostrado (el que viaja al backend).
+ */
+const nombreDeLaIdentidad = async (page: Page): Promise<string> => {
+  await expect(page.getByRole("heading", { name: "¿Cómo te contactamos?" })).toBeVisible();
+  const nombre = page.getByTestId("pedido-nombre-sesion");
+  await expect(nombre).toBeVisible();
+  await expect(page.getByLabel("Nombre *")).toHaveCount(0);
+  return (await nombre.innerText()).trim();
+};
+
+/** Contacto con sesión: nombre de la identidad (solo lectura) + teléfono. */
+const llenarContactoDeSesion = async (page: Page): Promise<string> => {
+  const nombre = await nombreDeLaIdentidad(page);
+  await page.getByLabel("Teléfono").fill("5500000000");
+  return nombre;
+};
+
+/** Nombre del cliente que el backend persistió para el pedido (vista admin). */
+const nombreClientePersistido = async (
+  request: APIRequestContext,
+  pedidoId: number,
+): Promise<string> => {
+  const res = await request.get(`${API_BASE}/api/pedidos/${pedidoId}`, {
+    headers: realBearerHeaders(),
+  });
+  expect(res.ok(), `GET /api/pedidos/${pedidoId} falló (${res.status()})`).toBeTruthy();
+  const body = (await res.json()) as { cliente_nombre?: string };
+  const nombre = body.cliente_nombre?.trim() ?? "";
+  expect(nombre.length).toBeGreaterThan(0);
+  return nombre;
+};
+
+/** Minutos estimados públicos del producto (0 = aún no hay tiempo definido). */
+const minutosEstimadosProducto = async (
+  request: APIRequestContext,
+  productoId: number,
+): Promise<number> => {
+  const res = await request.get(`${API_BASE}/api/productos/${productoId}/opciones-pedido`);
+  expect(
+    res.ok(),
+    `GET /api/productos/${productoId}/opciones-pedido falló (${res.status()})`,
+  ).toBeTruthy();
+  const body = (await res.json()) as { tiempo_total_estimado_minutos?: number };
+  return body.tiempo_total_estimado_minutos ?? 0;
+};
+
+/** Extrae el id del pedido del enlace "Ver detalle" de la bandeja admin. */
+const pedidoIdDelEnlace = (href: string | null): number => {
+  const id = Number((href ?? "").split("/").filter(Boolean).pop());
+  expect(Number.isSafeInteger(id) && id > 0, `Enlace de detalle inesperado: ${href}`).toBeTruthy();
+  return id;
+};
+
 test.describe("Integración real — registro de pedidos y visibilidad admin", () => {
   // Los flujos reales tocan red + Neon en varios pasos: necesitan más margen.
   test.slow();
@@ -41,8 +104,10 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
     request,
   }) => {
     const producto: ProductoApi = await descubrirProductoTalCual(request);
-    const runId = Date.now();
-    const nombreCliente = `${MARCA_E2E} Cliente tal cual ${runId}`;
+    // Minutos estimados públicos del producto, leídos antes de navegar: es el
+    // dato estático que el cálculo del wizard va a consumir, no un estado del
+    // cliente que pueda cambiar después del render.
+    const minutosEstimados = await minutosEstimadosProducto(request, producto.id);
 
     // 1) Catálogo real → card del producto → detalle (navegación end-to-end).
     await page.goto(`/categoria/${SLUG_PINATAS}`);
@@ -54,11 +119,26 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
     await page.getByRole("button", { name: "Agregar a mi pedido" }).click();
     await expect(page).toHaveURL(/\/pedido$/);
 
-    // 3) Contacto → Dirección → Fecha real → Resumen → Confirmar.
-    await llenarContacto(page, { nombre: nombreCliente, telefono: "5500000000" });
+    // 3) Contacto (nombre de la identidad, sin campo editable) → Dirección →
+    //    Fecha real → Resumen → Confirmar.
+    const nombreSesion = await llenarContactoDeSesion(page);
     await clickContinuar(page);
     await llenarDireccion(page);
     await clickContinuar(page);
+
+    // El paso Fecha debe ser alcanzable aunque el producto no tenga tiempo
+    // estimado (0 min): el aviso es informativo y nunca un bloqueo con alerta.
+    await expect(page.getByRole("heading", { name: "¿Para cuándo la quieres?" })).toBeVisible();
+    // El cálculo del cliente puede asentarse después del primer render: espera
+    // a que el indicador de cálculo desaparezca antes de asertar el aviso.
+    await expect(
+      page.getByText("Calculando el tiempo necesario", { exact: false }),
+    ).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Continuar" })).toBeEnabled();
+    await expect(page.getByTestId("pedido-fecha-sin-tiempo")).toHaveCount(
+      minutosEstimados === 0 ? 1 : 0,
+    );
 
     await elegirDiaDisponibleProximoMes(page, request);
     await clickContinuar(page);
@@ -68,7 +148,17 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
     await clickContinuar(page);
 
     await expect(page.getByRole("heading", { name: "Confirma tu solicitud" })).toBeVisible();
+    // La solicitud autenticada envía el nombre de la identidad, no uno escrito.
+    const envio = page.waitForRequest(
+      (peticion) =>
+        peticion.method() === "POST" &&
+        peticion.url().endsWith("/api/pedidos/solicitud-autenticada"),
+    );
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
+    const cuerpoEnviado = (await envio).postDataJSON() as {
+      cliente_nuevo?: { nombre?: string };
+    };
+    expect(cuerpoEnviado.cliente_nuevo?.nombre).toBe(nombreSesion);
 
     // 4) Confirmación con la referencia_publica REAL generada por el backend.
     await expect(page).toHaveURL(/\/pedido\/confirmacion\/AHM-\d{4}-\d+$/);
@@ -90,14 +180,18 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
     const tarjeta = page.locator("article").filter({ hasText: referencia });
     await expect(tarjeta).toBeVisible();
     await expect(tarjeta.getByText("Pendiente de confirmación")).toBeVisible();
-    await expect(tarjeta.getByText(nombreCliente)).toBeVisible();
+    const enlaceDetalle = tarjeta.getByRole("link", { name: "Ver detalle" });
+    const pedidoId = pedidoIdDelEnlace(await enlaceDetalle.getAttribute("href"));
+    const nombrePersistido = await nombreClientePersistido(request, pedidoId);
+    await expect(tarjeta.getByText(nombrePersistido)).toBeVisible();
 
     // 6) Detalle admin: contacto, dirección, referencia y la acción del estado.
-    await tarjeta.getByRole("link", { name: "Ver detalle" }).click();
-    await expect(page).toHaveURL(/\/admin\/orders\/\d+$/);
+    await enlaceDetalle.click();
+    await expect(page).toHaveURL(new RegExp(`/admin/orders/${pedidoId}$`));
 
     await expect(page.getByText(referencia).first()).toBeVisible();
-    await expect(page.getByText(nombreCliente)).toBeVisible();
+    // El cliente del pedido es el vinculado a la identidad, no el del formulario.
+    await expect(page.getByText(nombrePersistido)).toBeVisible();
     await expect(page.getByText("Av. Siempre Viva, 742", { exact: false })).toBeVisible();
     // Acción correcta para PENDIENTE_CONFIRMACION: Confirmar (no Cotizar).
     await expect(page.getByRole("button", { name: "Confirmar pedido" })).toBeVisible();
@@ -110,7 +204,6 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
   }) => {
     const producto = await asegurarProductoModificable(request);
     const runId = Date.now();
-    const nombreCliente = `${MARCA_E2E} Cliente modificación ${runId}`;
     const descripcionMod = `${MARCA_E2E} Modificación de prueba ${runId}: tonos verdes, ignorar.`;
 
     // 1) Catálogo real → card → detalle del producto modificable.
@@ -129,8 +222,9 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
     await page.getByRole("button", { name: "Agregar a mi pedido" }).click();
     await expect(page).toHaveURL(/\/pedido$/);
 
-    // 3) Contacto → Dirección → (SIN Fecha/Resumen) → Confirmar.
-    await llenarContacto(page, { nombre: nombreCliente, telefono: "5500000000" });
+    // 3) Contacto (nombre de la identidad, sin campo editable) → Dirección →
+    //    (SIN Fecha/Resumen) → Confirmar.
+    const nombreSesion = await llenarContactoDeSesion(page);
     await clickContinuar(page);
     await llenarDireccion(page);
     await clickContinuar(page);
@@ -139,7 +233,16 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
     await expect(page.getByText("¿Para cuándo la quieres?")).toHaveCount(0);
     await expect(page.getByText("Resumen del pedido")).toHaveCount(0);
 
+    const envio = page.waitForRequest(
+      (peticion) =>
+        peticion.method() === "POST" &&
+        peticion.url().endsWith("/api/pedidos/solicitud-autenticada"),
+    );
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
+    const cuerpoEnviado = (await envio).postDataJSON() as {
+      cliente_nuevo?: { nombre?: string };
+    };
+    expect(cuerpoEnviado.cliente_nuevo?.nombre).toBe(nombreSesion);
 
     // 4) Confirmación: referencia real + rama COTIZANDO con enlace a Facebook.
     await expect(page).toHaveURL(/\/pedido\/confirmacion\/AHM-\d{4}-\d+$/);
@@ -167,11 +270,15 @@ test.describe("Integración real — registro de pedidos y visibilidad admin", (
 
     // 6) Detalle admin: modificación (badge + descripción), foto real subida,
     //    contacto/dirección/referencia y la acción del estado (Cotizar).
-    await tarjeta.getByRole("link", { name: "Ver detalle" }).click();
-    await expect(page).toHaveURL(/\/admin\/orders\/\d+$/);
+    const enlaceDetalle = tarjeta.getByRole("link", { name: "Ver detalle" });
+    const pedidoId = pedidoIdDelEnlace(await enlaceDetalle.getAttribute("href"));
+    const nombrePersistido = await nombreClientePersistido(request, pedidoId);
+    await enlaceDetalle.click();
+    await expect(page).toHaveURL(new RegExp(`/admin/orders/${pedidoId}$`));
 
     await expect(page.getByText(referencia).first()).toBeVisible();
-    await expect(page.getByText(nombreCliente)).toBeVisible();
+    // El cliente del pedido es el vinculado a la identidad, no el del formulario.
+    await expect(page.getByText(nombrePersistido)).toBeVisible();
     await expect(page.getByText("Modificación", { exact: true })).toBeVisible();
     await expect(page.getByText(descripcionMod)).toBeVisible();
     // La foto de referencia subida en fase 2 aparece como miniatura.

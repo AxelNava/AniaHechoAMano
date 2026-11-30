@@ -40,13 +40,49 @@ Decisiones del humano (respondidas el 2026-11-09):
 S11 — Se arregla el login OIDC del SPA antes del bot.
 > "Arreglar OIDC primero (recomendado)"
 
-S12 — El proveedor de LLM es Google Gemini.
+S12 — (Cambio L19) El proveedor de LLM es NaN Builders (`https://api.nan.builders/v1`, API
+OpenAI-compatible, clave `sk-...`), «por ahora»: configurable por entorno (proveedor, base URL,
+modelo, clave). Google Gemini queda como decisión histórica sustituida.
 > "Google Gemini"
 
 S13 — La primera entrega incluye consulta, cotización de personalizados y alta de pedido.
 > "Todo: consulta + cotización custom + alta de pedido"
 
 S14 — El rango sale de un motor determinista con análogos y margen; el LLM no calcula precios.
+
+S15 — El cliente puede enviar una imagen al chatbot para pedir un producto igual («Hola ¿me podría
+realizar este desayuno?» + imagen) o cotizarla. Pedido verbatim (2026-11-21):
+> Ahora, agrega al chatbot que pueda funcionar con imagenes, el flujo que hará es el siguiente
+> El cliente llama al chatbot de la siguiente manera
+> Hola ¿me podría realizar este desayuno? (envia imagen) 
+> Primero es preguntar para cuando sería, si es un día ocupado o no, si es un día ocupado, lo mejor
+> sería ofrecer para otro día, si no lo quieren entonces no se hace el pedido
+> Si si se realiza entonces
+> En base a eso, los pasos a realizar es tomar esa imagen, analizarla, separar por componentes,
+> consultar en base de datos (realizar un FTS de las descripciones o tipo de productos) para así
+> poder dar primero una estimación
+
+S16 — Después de la estimación se ofrece un precio en rangos (mínimo/máximo) según el tipo de
+> desayuno identificado, a menos que el cliente pida que sea idéntico a otro desayuno ya tenido
+> (su precio exacto); para eso primero se pregunta al cliente.
+
+S17 — Con fecha y precio, se confirma fecha, precio y pedido exacto, con la aclaración de que si no
+> hay algunas cosas (se compran al momento) se sustituirán por equivalentes; si el cliente da
+>
+> detalles al respecto se dejan anotados.
+
+S18 — Este flujo aplica a todos los pedidos: piñatas, arreglos, cotizaciones (y desayunos).
+
+S19 — Antes de comprometer: pedir detalles del pedido y consultar el estado de la agenda (para no
+> saturar ni comprometerse de forma innecesaria).
+
+S20 — Todo pedido queda confirmado sólo con pago o anticipo del 50% por transferencia; si no es
+> posible, efectivo contactando al administrador — SÓLO para ese último paso. Excepciones de anticipo:
+> pedidos de 100 MXN o menos pasan libres; más de 100 MXN o más de 4 horas de esfuerzo requieren el
+> anticipo del 50%.
+
+S21 — Pedidos de productos totalmente ajenos a lo que se ofrece se derivan directamente al
+> administrador.
 > "Motor determinista con análogos y margen"
 
 ## Tasks
@@ -55,16 +91,16 @@ S14 — El rango sale de un motor determinista con análogos y margen; el LLM no
 | -- | ----- | ---- | ---- | ------ |
 | T1 | S11 | frontend | inline | `73a6807`, `8830415` |
 | T2 | S8, S11 | AniaIdentity | inline | verificado en vivo (L10) |
-| T3 | S4, S5, S6, S14 | backend | worker | — |
-| T4 | S7, S14 | backend | inline | — |
-| T5 | S1, S10, S12, S14 | backend | worker | — |
-| T6 | S7 | backend | inline | — |
-| T7 | S1, S10 | backend | inline | — |
-| T8 | S8, S9 | frontend | worker | — |
-| T9 | S2, S3 | backend | inline | — |
-| T10 | S5, S6 | backend | inline | — |
-| T11 | S2, S8 | backend + frontend | inline | — |
-| T12 | todas | ambos | verify | — |
+| T3 | S4, S5, S6, S14 | backend | worker | `4197701`, `00bf26c`, docs `53056e6` |
+| T4 | S7, S14 | backend | inline | `3c19abf`, `27b992a`, docs `4298b32`, `8715586` |
+| T5 | S1, S10, S12, S14 | backend | worker | `b59fcb2`, docs `2c92c4c` |
+| T6 | S7 | backend | inline | `d19e0d1` |
+| T7 | S1, S10 | backend | inline | `53c2721`, `0147c29` |
+| T8 | S8, S9 | frontend | worker | `e43da97` |
+| T9 | S2, S3 | backend | inline | `62feb42` |
+| T10 | S5, S6 | backend | inline | `53c2721`, `62feb42` |
+| T11 | S2, S8 | backend + frontend | inline | `53c2721`, `62feb42`, `7dfb352` |
+| T12 | todas | ambos | verify | verificado (L27) |
 
 ### Detalle
 
@@ -394,3 +430,261 @@ L15 — Flags de entorno de los E2E reales y fin del secuestro global por 403 (2
   (`gentle-ai.review-acknowledged/v1`). El START rechazó el set de tres lentes como `lenses-invalid`
   y aceptó sólo `risk`, que es la pertinente para este cambio.
 - Commits: `1901c2b` (front, pusheado) y el del AppHost con los flags.
+
+L16 — Wizard público con sesión: paso Fecha alcanzable y nombre de la identidad (2026-11-16):
+- Cierra el trabajo abierto 3 de L15 (`pedidos-integracion-real:39` y `:145`). Dos defectos reales,
+  no flakiness:
+  1. **El paso Fecha era inalcanzable sin tiempo estimado.** `PedidoWizardView` pintaba un bloque
+     `role="alert"` en lugar de `PasoFecha` cuando `minutosFecha === null` (producto con
+     `tiempo_total_estimado_minutos = 0`, o fallo del cálculo) y además deshabilitaba
+     «Continuar»: el pedido no podía elegir fecha ni avanzar, así que nunca llegaba a enviarse.
+     Ahora el paso se muestra siempre; sin tiempo conocido aparece un aviso `role="status"`
+     (`pedido-fecha-sin-tiempo`) con «Reintentar cálculo», la disponibilidad se consulta con 0
+     minutos (sólo capacidad/anticipación) y «Continuar» se deshabilita únicamente mientras
+     carga. `PasoFecha.minutosTotales` pasa de `Number required >0` a `Number|null` opcional;
+     `null` y `0` significan lo mismo para el cliente (tiempo aún no confirmado).
+  2. **Con sesión el nombre se pedía igual y no era el que se persistía.**
+     `POST /api/pedidos/solicitud-autenticada` resuelve el cliente por la identidad OIDC, así
+     que el nombre escrito en el formulario se descartaba y la aserción del E2E sobre el nombre
+     tecleado no podía pasar. Nuevo `src/composables/orders/usePedidoNombreSesion.ts` (claim
+     `name` → `preferred_username` → `email` → `sub`, reflejado en el contacto del carrito);
+     `PasoContacto` recibe `nombreSesion` opcional y, con sesión, muestra el nombre en solo
+     lectura (`pedido-nombre-sesion`). Sin sesión el campo editable y la validación no cambian.
+- Tests: `src/__tests__/PasoFecha.spec.ts` (3) y `src/__tests__/PedidoWizardView.spec.ts` (7),
+  con RED observado contra las fuentes de HEAD (7 de 10 fallan; los 3 casos de «comportamiento
+  previo» pasan) y GREEN tras el cambio. El E2E real deja de asertar el nombre tecleado: lee el
+  cliente persistido por el backend (`GET /api/pedidos/:id`) y verifica que el cuerpo enviado
+  lleva el nombre de la identidad.
+- Verificación (2026-11-16): unit `350 passed | 3 skipped` (46 archivos), `type-check` OK,
+  `lint` OK; E2E real `auth-setup` 1/1 + `real-admin pedidos-integracion-real` 2/2 (los dos que
+  fallaban en L15, verdes con el stack de Aspire arriba).
+- Riesgo: ninguno de los 6 ítems (sin datos persistidos nuevos, sin guardas ni credenciales, sin
+  contrato externo —las props son internas del SPA—, sin concurrencia ni entrega, y los tests
+  cubren la regresión unit y de punta a punta).
+- Slice: 1 commit, 666 líneas insertadas (≈125 de fuente de aplicación; el resto son los dos
+  specs nuevos y el E2E). Cierra aquí el slice; la siguiente unidad arranca uno nuevo.
+
+L17 — Cierre del slice del wizard, merge local y T3 delegado (2026-11-16, decisión del humano:
+«delegalo a la sesión de back-ania» y «merge a main… luego creas nueva rama, pero en local, no hay
+necesidad de hacer PR»):
+- `fix/pedido-wizard-sesion` fusionada en `main` con merge commit `860c7dc` (local; `main` queda 2
+  commits por delante de `origin/main`, sin push).
+- Rama nueva local `feature/chatbot-agente` desde `860c7dc` para las tareas que siguen del plan.
+- T3 (motor determinista de rangos, S4/S5/S6/S14) se delegó a la sesión `back-ania`
+  (`01a1e5a9-ca18-70c2-b5e6-8d62653b6c72`, repo `AniaHechoAMano_Backend`) con el detalle del plan,
+  el contexto de `CosteoService`, la columna `margen_ganancia_porcentaje` ya existente y la regla de
+  mínimo dos análogos o deriva. Esperando su reporte: `S#` cubiertos, commits y evidencia.
+
+L18 — Cierre de T3, T4 y T5 en el backend (2026-11-21, verificado por este session vía el repo
+`AniaHechoAMano_Backend`, rama `main` local adelante 9 de `origin/main`):
+- **T3** (`4197701` motor determinista de rangos, `00bf26c` servicio de cotización con análogos y
+  margen calibrado, docs `53056e6`) y **T4** (`3c19abf` migración Prisma de configuración del bot,
+  `27b992a` horario de atención y servicio de configuración, docs `4298b32`, `8715586`) cerrados con
+  evidencia en `odd/tasks/chatbot-{rangos-precio,configuracion-bot}.md` del backend.
+- **T5** cerrado (`b59fcb2` agente con tool-calling sobre Gemini y tools deterministas, docs
+  `2c92c4c`). La verificación independiente (`gentle-ai-verify`, Risk: item 2) dio «cambios
+  requeridos» y la corrección quedó aplicada y verificada: `brief` con `@IsDefined()`+
+  `@IsNotEmptyObject()` (un `functionCall` con `{}` ya no revienta la tool), el orquestador captura
+  fallos de tool y el turno sobrevive derivando tras dos fallos, y `herramientas_usadas` sólo
+  registra tools existentes. Suite backend `404 passed | 6 skipped`, lint, build y `tsc` OK.
+- Abierto de T5: `GEMINI_API_KEY` no provisionada en el AppHost (trabajo del humano);
+  `AgenteBotModule` sin registrar en `app.module.ts` hasta T7; prosa del modelo sin filtrar y S10
+  sin test dedicado quedan como límites documentados para T7.
+- La sesión de backend tiene trabajo propio sin confirmar (`main`: CLAUDE.md, README.md,
+  package.json, telemetry, tarea separada `otel-logs-aspire`): el backend queda como territorio
+  exclusivo de esa sesión; T6/T7 le siguen ahí.
+- Este session retoma el plan por el frente frontend: **T8 (burbuja, S8/S9)**, que no depende de T7.
+
+L19 — Cambio de proveedor LLM: NaN Builders (2026-11-21, decisión del humano, verbatim:
+> Para lo del LLM a usar, por ahora, configuralo para usar nan
+> builders
+
+).
+- NaN Builders (`nan.builders`): clúster comunitario de GPUs compartidas detrás de una API
+  OpenAI-compatible — base URL `https://api.nan.builders/v1` + API key propia (`sk-...`); sirve
+  modelos abiertos (p. ej. `deepseek-v4-flash`, recomendado por sus docs para arrancar). «Por
+  ahora": el cambio ha de ser reversible/configurable — proveedor, base URL, modelo y clave por
+  variables de entorno, sin hardcodear Gemini ni NaN.
+- Sustituye la decisión S12 (Google Gemini, cuestionario del 2026-11-09). El tool-calling que T5
+  construyó sobre el SDK de Gemini debe probarse equivalente vía la API OpenAI-compatible
+  (function calling estándar), o ajustarse si hay diferencias.
+- La implementación del cambio pertenece a `ania-back` (sesión `01a1fef1-c7df-77a2-9fd8-b6f8633a595c`):
+  es su módulo `agente-bot` y su árbol. La clave de API la provisiona el humano en el AppHost
+  (cierra la pendiente de T5 sobre `GEMINI_API_KEY`, que pasa a obsoleta).
+
+L20 — T8 burbuja del chat cerrado (2026-11-21, worker `gentle-ai-worker`, commit `e43da97`,
+1240 líneas en 9 archivos, en `feature/chatbot-agente`):
+- Cubre S8 (visible y utilizable sólo con sesión, reusando `authStore.authenticated` sin bifurcar
+  lógica de auth) y S9 (flotante arrastrable, posición en `localStorage`, ocultable, visible sólo
+  en rutas públicas). Montado global en `src/App.vue` (la raíz sigue siendo composition surface).
+- Piezas: `ChatBubble.vue` (composición y gating doble sesión+ruta), `ChatPanel.vue` (`role="dialog"`,
+  `aria-labelledby`, foco al abrir, slots `mensajes`/`compositor` preparados para T7),
+  `useChatBubbleVisibility.ts` (regla pura `esRutaPermitidaParaChat` contra los `meta` reales del
+  router; oculto en `/admin/*`, `/auth/*`, `/login`, `/register`, `/sin-permisos`, `/settings/*` y
+  en rutas `requiresAuth` sin `allowAnonymous`), `useChatBubblePosition.ts` (`useDraggable` con
+  clamp en mover/fin/resize; persistencia `ania_chat_burbuja_posicion` sólo al soltar),
+  `useChatPanel.ts` (abierto/cerrado + Escape con `useEventListener`).
+- TDD: RED observado contra HEAD (3 specs fallidos por módulos inexistentes), luego un rojo real
+  capturado (el foco no volvía al botón tras Escape; corregido con `watch(…, { flush: "post" })`),
+  GREEN 42/42 y App.spec preexistente sin tocar (la burbuja se degrada a oculta sin Pinia/router).
+- Desviaciones documentadas del detalle del plan: (a) «Mostrar asistente» reescribe la preferencia
+  oculta a `false` explícitamente; (b) un resize NO reescribe la posición guardada, sólo re-limita
+  en memoria; (c) el panel se ancla con banderas arriba/abajo-izq/der derivadas de la posición.
+- Verificación del coordinator: `vitest run` enfocado 42/42 (1.07s) observado inline; del worker:
+  suite completa `392 passed | 3 skipped (395)` (49 archivos), `type-check` OK, `lint` OK.
+- Riesgos: item 1 (dos claves novas de localStorage — preferencias cosméticas del dispositivo, sin
+  PII; parseo que valida forma y finitud), item 2 (visibilidad depende de `authStore.authenticated`
+  — reactividad ante pérdida de sesión pineada por test), item 3 (el cascarón no inventa servicio,
+  DTO ni endpoint — contrato real llega con T7), item 6 (sin E2E de navegador: el arrastre con
+  PointerEvents reales y el foco del panel en Chrome quedan sin verificar en vivo).
+- Verificador independiente `gentle-ai-verify` (Risk: item 2, plan del assess con
+  `independentVerifier: true`, base `0db1124`, 10 archivos / 1318 líneas) — **VEREDICTO:
+  verificado**, sin hallazgos bloqueantes. Confirmados por sí mismo: suite `392 passed | 3
+  skipped`, `type-check` OK, `lint` OK (incluso en checkout prístino con `env -i`), enfocado 42/42,
+  y un probe propio de 25/25 contra los 31 registros reales del router: ninguna ruta con
+  `requiresAuth` sin `allowAnonymous` queda permitida; también storage corrupto (posición y
+  oculto), arrastre que no consume el clic y reactividad ante pérdida de sesión.
+- Probe de regresión adoptado del verificador y comiteado (`2ed9f7e`, 29 pruebas): pin de la regla
+  de ruta contra el router real, storage corrupto → valores por defecto, y burbuja montada con
+  sesión/pérdida de sesión. Suite final tras el probe: `421 passed | 3 skipped (424)`.
+- Hallazgos informativos (follow-ups opcionales, sin bloqueo): pinia en dev imprime warn de
+  inyección en suites que montan `App` sin plugins (degrada seguro a oculto); «sólo al soltar»
+  persiste también tras un simple clic (cosmético); la prueba de la regla de rutas contra el router
+  real quedó cerrada por el probe; viewport < 88 px no puede contener la burbuja (fuera de dominio);
+  preferencias por dispositivo, no por usuario; focus-trap del panel es alcance de T7; y quedó sin
+  verificar en vivo (sin navegador autorizado): arrastre con PointerEvents reales y foco del panel
+  en Chrome (item 6 de riesgo, same L20).
+- Límite de slice: la unidad quedó en 1240 líneas (pasó el ~400); siguiente unidad arranca slice
+  nuevo. Siguiente tarea del plan por el lado frontend: T11 parcial (derivación a humano, espera
+  backend) — el frente queda a la espera de T6/T7 del backend con el proveedor NaN Builders (L19).
+
+L21 — Contrato del bot fijado por `ania-back` (2026-11-21, mensaje de la sesión del backend,
+condiciona el lado frontend del chat T7+ y T11):
+- Reparto confirmado: backend se queda T6 (persistencia), T7 (endpoint, registra `AgenteBotModule`
+  en `app.module.ts`) y los lados backend de T9/T10/T11; su árbol tiene telemetría sin confirmar
+  (`src/logging/`, telemetry, CLAUDE/README) que es tarea separada — no tocar.
+- `POST /api/bot/mensajes` con `Authorization: Bearer` obligatorio (sin sesión → 401
+  ProblemDetails); el frontend pide el token vía `authStore.getAccessToken` (renovación silenciosa).
+- DTO `RespuestaBotDto` (ya existe en `src/agente-bot/` del backend):
+  `{ mensaje, rango?, herramientas_usadas[], derivar_a_asesor }` con `rango = { disponible,
+  precio_minimo, precio_maximo, moneda, aproximado, fuente, analogos_usados }`. La UI muestra sólo
+  el rango aproximado; nunca hay precio final ni costos en ninguna respuesta (S4/S14).
+- `derivar_a_asesor: true` → invitación a hablar con la administradora; HANDOFF y panel llegan con
+  T11.
+- Errores siempre ProblemDetails (RFC 7807); copy a anticipar: 401 (relogin), 429 (throttler, T7),
+  validación «el asistente no está configurado» (código exacto lo confirma el backend al cerrar
+  T7).
+- Streaming: SSE sobre POST — `EventSource` NO sirve (sólo GET); leer el stream con `fetch`
+  (ReadableStream). El formato exacto de eventos lo fija el backend al diseñar T7; mientras tanto
+  NO modelarlo como definitivo. El evento final de cada turno es el DTO de arriba.
+- Sugerencia adoptada para el frontend: encapsular el servicio detrás de una interfaz propia (p. ej.
+  `enviarMensaje(mensaje, historial) → Promise<RespuestaBot>`) con mock, acoplándose al real cuando
+  cierre T7; no mostrar precios fuera de `rango` y no reimplementar validación de horario (eso lo
+  resuelve el backend).
+
+L23 — Revisión nativa del rango acumulado cerrada aprobada (2026-11-21):
+- Linaje `review-2f83efb03a1e41df`, tier medium, lentes risk/reliability (forecast de 2 corridas
+  autorizado por el humano), 18 archivos / 2.266 líneas, presupuesto 200 sin uso, base `e38ddb4`
+  committed-only. Revisores ejecutados vía `pi_host_relay` (nan/glm5.3-flash): risk ~169 s,
+  reliability ~241 s. **approved**; `acknowledge-approved` quemó la autoridad
+  (`gentle-ai.review-acknowledged/v1`). Entrega sigue bajo política ordinaria del repositorio.
+- 4 hallazgos informativos NO bloqueantes:
+  - R3-1 (WARNING, `PedidoWizardView.vue:207`): posible avance sin fecha en el camino de error.
+    **Descartado con evidencia** después de la revisión: `usePedidoWizard.ts:89-91` exige
+    `cliente.fechaSolicitada` para salir del paso Fecha, así que la validación ya lo cubre.
+  - R3-2 (SUGGESTION, `PasoFecha.vue:66-75`): al fallar el cálculo ya no se muestra el texto
+    específico de `minutosPedido.error`, sólo la nota genérica; fallo transitorio y producto de 0
+    minutos quedan indistinguibles para el usuario. Follow-up opcional.
+  - R3-3 (SUGGESTION, `useChatBubblePosition.ts:135-138`): un clic tras un resize persiste la
+    posición re-limitada y pisa silenciosamente la guardada (camino resize→clic sin cubrir por
+    tests). Ya documentado como desviación cosmetica en L20; el camino específico quedó anotado.
+  - R3-4 (SUGGESTION, `e2e/pedidos-integracion-real.spec.ts:130`): el E2E lee los minutos
+    estimados después de que el paso Fecha ya renderizó, así que la aserción puede fallar aunque el
+    comportamiento sea correcto (riesgo de flakiness en la prueba, no en la feature). Follow-up.
+- Cuando cerró la revisión, el árbol estaba limpio y el candidato quedaba consumido; no hay
+  transición de corrección para este candidato. Los hallazgos son trabajo posterior separado.
+
+L24 — Follow-ups R3-2 y R3-4 atendidos (2026-11-21, decisión del humano: «si, atiendelos»;
+commit `99cf230`, 64 líneas en 7 archivos):
+- **R3-2** cerrado: `PasoFecha` recibe `errorCalculo` opcional y muestra el texto del fallo dentro
+  del aviso sin tiempo (`role="alert"`, `data-testid="pedido-fecha-error-calculo"`), añadido a la
+  nota existente (no la reemplaza): «No pudimos obtener un tiempo válido… Intentalo de nuevo».
+  Hallazgo incorporado en el camino: el composable trataba un total de 0 minutos como fallo del
+  cálculo, así que un producto legítimamente sin tiempo definido habría mostrado la alerta — la
+  regla nueva es que 0 es una respuesta válida que deja `minutosTotales=null` SIN error
+  (`usePedidoMinutosPedido.ts`); pineado con test propio (RED observado). discovería del chequeo
+  diferencial obligatorio, no buscado.
+- **R3-4** cerrado: el E2E `TAL CUAL` lee `minutosEstimadosProducto` antes de navegar (dato estático
+  del producto) y espera a que el indicador «Calculando el tiempo…» desaparezca antes de asertar el
+  aviso (`toHaveCount(0)` con timeout): la ventana de carrera que reportó el revisor queda cubierta.
+- **Incidente de infraestructura diagnosticado aparte** (regla 6): con el diff aplicado, el E2E
+  `MODIFICACIÓN` quedó trabado en «Procesando...» tras el POST de fotos (backend 201 verificado en
+  el log OTel, sin pageerror ni console.error, promesa del upload que nunca resuelve; bisecado a la
+  vista, no al composable ni al paso). Causa resuelta por evidencia: estado sucio del HMR del dev
+  server compartido — los ciclos de stash del chequeo diferencial invalidaron módulos con marcas
+  `?t=` mezclando versiones; el stack se reinició (coordinado con `ania-back`) y con el server
+  limpio la misma prueba pasó 2/2 con diff y 3/3 en la corrida final con el código limpio. Los
+  marcadores de debug y la captura de consola usados para el diagnóstico quedaron removidos antes
+  del commit; el E2E pasa sin ellos.
+- Verificación: unit `424 passed | 3 skipped (427)` (4 tests nuevos), `type-check` OK, `lint` OK;
+  E2E real `auth-setup` + `TAL CUAL` + `MODIFICACIÓN` 3/3 con el stack de Aspire reiniciado.
+- Riesgo: ninguna regla nueva toca datos persistidos, guardas, contratos externos ni concurrencia;
+  el re-render del aviso queda cubierto por unit (alert aparece sólo con fallo real) y por E2E
+  (`alert` count 0 en el camino 0 minutos).
+
+L25 — Revisión nativa de la unidad de follow-ups cerrada aprobada (2026-11-21):
+- Linaje `review-761df1347ebdbc36`, tier medium, lente reliability (1 corrida autorizada por el
+  humano), 8 archivos / 118 líneas, presupuesto 59 sin uso, base `5149da9` committed-only.
+  **approved** y `acknowledge-approved` quemó la autoridad (`gentle-ai.review-acknowledged/v1`).
+- 2 hallazgos informativos NO bloqueantes:
+  - R3-001 (WARNING): con la guard nueva, un total NEGATIVO (datos corruptos, fuera de dominio del
+    API) queda silenciosamente como `null` (igual que 0) en vez de ir al camino de error con
+    reintento. Sigue sin renderizar alerta falsa; el swallow silencioso es un follow-up opcional.
+  - R3-002 (SUGGESTION): el binding `:error-calculo` pasa `minutosPedido.error` sin gatear por
+    `cargando`; si alguna vez `hidratar` no limpiara el error al empezar, habría texto viejo bajo el
+    indicador de carga durante un reintento. Hoy `hidratar` limpia `error=""` al inicio (línea 12),
+    así que es cosmético y latente; anotado como seguimiento.
+- El candidato queda consumido; los hallazgos son trabajo posterior separado, no reabren revisión.
+
+L22 — Cambio de proveedor cerrado en el backend: NaN Builders (2026-11-21, mensaje de `ania-back`,
+commit `cc44224` en main local del backend, antes de T7; evidencia `odd/tasks/chatbot-agente.md`
+L8-L9 del backend):
+- `ClienteOpenAiCompatible` (`src/agente-bot/openai-compatible.client.ts`): `POST {LLM_BASE_URL}/
+  chat/completions` con Bearer y function calling estándar OpenAI (assistant+`tool_calls`,
+  `role:"tool"` con `tool_call_id`). Toda la traducción al proveedor vive sólo ahí: tools,
+  orquestador y el contrato «ejecutar nunca lanza» + validación de brief quedaron intactos.
+- El núcleo pasa a `ClienteModelo` (`src/agente-bot/modelo.client.ts`): contrato interno neutral,
+  sin nombre de proveedor en el dominio.
+- Config por entorno (nada hardcodeado): `LLM_API_KEY` (obligatoria), `LLM_BASE_URL` (default
+  `https://api.nan.builders/v1`, tolera slash final), `LLM_MODEL` (default `deepseek-v4-flash`).
+  `GEMINI_API_KEY`/`GEMINI_MODEL` quedan OBSOLETEAS: la clave que provisione el humano en el
+  AppHost es **LLM_API_KEY**.
+- Verificación del backend: agente-bot 49/49 (spec nueva de 16 tests, RED observado), suite 410
+  passed | 6 skipped (baseline T5 404+6), build y tsc OK, lint OK. Telemetría pendiente intacta.
+- Hallazgo preexistente registrado (no de este cambio): `tsc --noEmit` falla en
+  `src/productos/importacion/importacion.service.spec.ts` (TS1470, `import.meta` en CommonJS;
+  entró con `d831e4b`) — trabajo abierto del backend.
+- Impacto en el frontend: cero para T8; el contrato de L21 sigue valiendo. Corrección: el aviso de
+  falta de clave se lee de `LLM_API_KEY` (no `GEMINI_API_KEY`). El backend sigue con T6 y luego T7,
+  y avisará el formato exacto de eventos SSE antes de que la burbuja dependa de él.
+
+L26 — Solicitud del flujo con imágenes (2026-11-21, pedido verbatim del humano en §S15-S21):
+- Alcance declarado: el chatbot acepta imágenes (desayunos y todos los tipos de pedido): pregunta
+  fecha → consulta agenda → analiza la imagen separando componentes → FTS de descripciones/tipos en
+  base de datos → estimación → rango min/máx (o precio exacto si pide «idéntico a otro», preguntando
+  primero) → confirmación con cláusula de sustitución por equivalentes (detalles del cliente
+  anotados) → pago/anticipo 50% (excepciones: ≤100 MXN libre; >100 MXN o >4 h requieren anticipo;
+  efectivo sólo el último paso, contactando al administrador) → pedidos ajenos derivados al admin.
+- El humano pidió primero «verifica lo que será necesario para tener este flujo funcionando»: esta
+  entrada es de verificación/prerequisitos, no de implementación inmediata.
+- Es tarea de backend principalmente (visión del LLM, FTS, agenda, anticipos) + burbuja (adjuntar
+  imagen). Coordinar con `ania-back` — su T7 puede remodelar el transporte de mensajes (SSE,
+  ¿multipart?).
+
+L27 — Cierre de T9, T10, T11 y T12 (2026-11-29):
+- **T9 + T10 (backend, commit `62feb42`)**: `POST /api/bot/solicitudes` en `BotController`/`BotConversacionService` reusa `PedidosService.createPedidoAutenticado` con `es_modificacion: true` (`COTIZANDO`), escribe `precio_estimado_ia` (punto medio del `cotizaciones_borrador` vigente) y `foto_referencia_url` (S23) en `productos_pedido` y marca el borrador aplicado.
+- **T11 (backend `53c2721`/`62feb42` + frontend `7dfb352`)**: endpoints admin `GET /api/bot/admin/conversaciones`, `GET /api/bot/admin/conversaciones/:conversacionId` y `PATCH /api/bot/admin/conversaciones/:conversacionId/cerrar` + vista `ConversacionesAdminView.vue` en `/admin/conversaciones` con filtro por estado (`HANDOFF`, `ACTIVA`, `CERRADA`), lectura de historial y cierre.
+- **T12 (verificación final)**:
+  - Backend: `54 passed | 2 skipped` (`462 passed | 6 skipped`), `pnpm build` limpio.
+  - Frontend: `54 passed`, `vue-tsc --noEmit` + `vite build` limpios (`1.03s`).
+  - Nota operativa: la prueba conversacional en vivo contra el LLM sigue esperando `LLM_API_KEY` en el entorno del stack.

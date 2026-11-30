@@ -1,20 +1,35 @@
 <script setup lang="ts">
-import { toRef, watch } from "vue";
+import { computed, watch } from "vue";
 import { DisponibilidadCalendar } from "@/components/ui/calendar";
+import { Button } from "@/components/ui/button";
 import { usePedidoCliente } from "@/composables/pedido/usePedidoCliente";
 import { useDisponibilidad } from "@/composables/pedido/useDisponibilidad";
 import { formatDiaISO } from "@/utils/orderDisplay";
 
-// Paso "Fecha" (solo pedidos 100% fijos). Solo se monta después de hidratar
-// un total positivo dentro del wizard autenticado.
-const props = defineProps({
-  minutosTotales: {
-    type: Number,
-    required: true,
-    validator: (valor: number) => Number.isFinite(valor) && valor > 0,
-  },
-});
+// Paso "Fecha" (solo pedidos 100% fijos). Se muestra también cuando el tiempo
+// total no está definido (0 o no calculable): la fecha se elige igual y el
+// tiempo de elaboración se confirma al cotizar, así que el paso nunca bloquea.
+const props = withDefaults(
+  defineProps<{
+    /** Minutos estimados totales; `null` o `0` = aún no hay tiempo confirmado. */
+    minutosTotales?: number | null;
+    /** Texto del fallo del cálculo del tiempo, si lo hubo y ya no se está reintentando. */
+    errorCalculo?: string | null;
+  }>(),
+  { minutosTotales: null, errorCalculo: null },
+);
+const emit = defineEmits<{
+  (e: "recalcular"): void;
+}>();
+
 const { fechaSolicitada } = usePedidoCliente();
+
+// Sin tiempo estimado la disponibilidad se consulta con 0 minutos: el backend
+// solo aplica capacidad/anticipación, no inventa una duración.
+const minutosParaDisponibilidad = computed(() => props.minutosTotales ?? 0);
+// `null` (no se pudo calcular) y `0` significan lo mismo para el cliente: aún
+// no hay un tiempo de elaboración confirmado.
+const tiempoDesconocido = computed(() => (props.minutosTotales ?? 0) <= 0);
 
 const {
   mesVisible,
@@ -25,7 +40,7 @@ const {
   evaluacion,
   evaluando,
   evaluarFecha,
-} = useDisponibilidad(toRef(props, "minutosTotales"));
+} = useDisponibilidad(minutosParaDisponibilidad);
 
 // Reevalúa la fecha (motivos/sugerencias) cada vez que cambia la selección.
 watch(fechaSolicitada, (fecha) => void evaluarFecha(fecha), { immediate: true });
@@ -42,6 +57,26 @@ const seleccionarSugerencia = (dia: string) => {
       <p class="text-text-page2 text-sm">
         Solo puedes elegir días con disponibilidad. La fecha se confirma cuando aceptamos el pedido.
       </p>
+    </div>
+
+    <div
+      v-if="tiempoDesconocido"
+      data-testid="pedido-fecha-sin-tiempo"
+      class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200"
+      role="status"
+    >
+      <p class="font-medium">Aún no tenemos un tiempo estimado para tu pedido.</p>
+      <p class="mt-1">
+        Puedes elegir la fecha ahora. El tiempo de elaboración y la fecha de entrega se confirman al
+        cotizar.
+      </p>
+      <p v-if="errorCalculo" class="mt-2" role="alert" data-testid="pedido-fecha-error-calculo">
+        {{ errorCalculo }}
+        La confirmación de tiempo vuelve a intentarlo al recalcular o al cotizar.
+      </p>
+      <Button variant="outline" type="button" class="mt-3" @click="emit('recalcular')">
+        Reintentar cálculo
+      </Button>
     </div>
 
     <div class="flex flex-col items-start gap-6 md:flex-row">
