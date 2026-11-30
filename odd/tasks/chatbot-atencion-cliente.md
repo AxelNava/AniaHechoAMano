@@ -97,10 +97,10 @@ S21 — Pedidos de productos totalmente ajenos a lo que se ofrece se derivan dir
 | T6 | S7 | backend | inline | `d19e0d1` |
 | T7 | S1, S10 | backend | inline | `53c2721`, `0147c29` |
 | T8 | S8, S9 | frontend | worker | `e43da97` |
-| T9 | S2, S3 | backend | inline | — |
-| T10 | S5, S6 | backend | inline | `53c2721` (borrador en bot) |
-| T11 | S2, S8 | backend + frontend | inline | `53c2721` (backend + aviso chat; falta panel admin UI) |
-| T12 | todas | ambos | verify | — |
+| T9 | S2, S3 | backend | inline | `62feb42` |
+| T10 | S5, S6 | backend | inline | `53c2721`, `62feb42` |
+| T11 | S2, S8 | backend + frontend | inline | `53c2721`, `62feb42`, `7dfb352` |
+| T12 | todas | ambos | verify | verificado (L27) |
 
 ### Detalle
 
@@ -680,3 +680,11 @@ L26 — Solicitud del flujo con imágenes (2026-11-21, pedido verbatim del human
 - Es tarea de backend principalmente (visión del LLM, FTS, agenda, anticipos) + burbuja (adjuntar
   imagen). Coordinar con `ania-back` — su T7 puede remodelar el transporte de mensajes (SSE,
   ¿multipart?).
+
+L27 — Cierre de T9, T10, T11 y T12 (2026-11-29):
+- **T9 + T10 (backend, commit `62feb42`)**: `POST /api/bot/solicitudes` en `BotController`/`BotConversacionService` reusa `PedidosService.createPedidoAutenticado` con `es_modificacion: true` (`COTIZANDO`), escribe `precio_estimado_ia` (punto medio del `cotizaciones_borrador` vigente) y `foto_referencia_url` (S23) en `productos_pedido` y marca el borrador aplicado.
+- **T11 (backend `53c2721`/`62feb42` + frontend `7dfb352`)**: endpoints admin `GET /api/bot/admin/conversaciones`, `GET /api/bot/admin/conversaciones/:conversacionId` y `PATCH /api/bot/admin/conversaciones/:conversacionId/cerrar` + vista `ConversacionesAdminView.vue` en `/admin/conversaciones` con filtro por estado (`HANDOFF`, `ACTIVA`, `CERRADA`), lectura de historial y cierre.
+- **T12 (verificación final)**:
+  - Backend: `54 passed | 2 skipped` (`462 passed | 6 skipped`), `pnpm build` limpio.
+  - Frontend: `54 passed`, `vue-tsc --noEmit` + `vite build` limpios (`1.03s`).
+  - Nota operativa: la prueba conversacional en vivo contra el LLM sigue esperando `LLM_API_KEY` en el entorno del stack.
