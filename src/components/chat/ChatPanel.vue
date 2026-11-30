@@ -1,22 +1,63 @@
 <script setup lang="ts">
-import { computed, onMounted, useTemplateRef } from "vue";
-import { Send, X } from "lucide-vue-next";
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from "vue";
+import { Loader2, Send, X } from "lucide-vue-next";
+import ChatAdjuntarImagen from "@/components/chat/ChatAdjuntarImagen.vue";
+import type { ImagenAdjunta } from "@/composables/chat/useImagenAdjunta";
+import { useChatConversacion } from "@/composables/chat/useChatConversacion";
 
 // ────────────────────────────────────────────────────────────────────────────
-// Panel del asistente (T8). Es el cascarón de la conversación: hasta que exista
-// el endpoint del bot (T7) muestra un estado vacío informativo, nunca un error.
-// Los slots `mensajes` y `compositor` dejan el panel listo para componerse.
+// Panel del asistente (T8 + T18): hilo de conversación con soporte de imagen
+// adjunta (data-URI), rangos aproximados y aviso de derivación a asesor.
 // ────────────────────────────────────────────────────────────────────────────
 
 const props = defineProps<{ id: string }>();
 const emit = defineEmits<{ cerrar: [] }>();
 
 const botonCerrar = useTemplateRef<HTMLButtonElement>("botonCerrar");
+const listaMensajes = useTemplateRef<HTMLDivElement>("listaMensajes");
+const adjuntarControl = useTemplateRef<InstanceType<typeof ChatAdjuntarImagen>>("adjuntarControl");
+
 const idTitulo = computed(() => `${props.id}-titulo`);
 const idMensaje = computed(() => `${props.id}-mensaje`);
 
+const texto = shallowRef("");
+const imagenAdjunta = shallowRef<ImagenAdjunta | null>(null);
+
+const { mensajes, enviando, error, cargarHistorial, enviar } = useChatConversacion();
+
+const puedeEnviar = computed(
+  () => !enviando.value && (texto.value.trim().length > 0 || imagenAdjunta.value !== null),
+);
+
+function alCambiarImagen(imagen: ImagenAdjunta | null): void {
+  imagenAdjunta.value = imagen;
+}
+
+async function alEnviar(): Promise<void> {
+  if (!puedeEnviar.value) return;
+
+  const textoActual = texto.value;
+  const imagenActual = imagenAdjunta.value;
+
+  texto.value = "";
+  adjuntarControl.value?.quitar();
+
+  await enviar(textoActual, imagenActual);
+}
+
+watch(
+  () => mensajes.value.length,
+  async () => {
+    await nextTick();
+    if (listaMensajes.value) {
+      listaMensajes.value.scrollTop = listaMensajes.value.scrollHeight;
+    }
+  },
+);
+
 onMounted(() => {
   botonCerrar.value?.focus();
+  void cargarHistorial();
 });
 </script>
 
@@ -47,36 +88,99 @@ onMounted(() => {
       </button>
     </header>
 
-    <div class="flex-1 space-y-2 overflow-y-auto px-4 py-4">
+    <div ref="listaMensajes" class="flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
       <slot name="mensajes">
         <p
+          v-if="mensajes.length === 0"
           role="status"
           class="rounded-xl bg-pink-50 px-3 py-2 text-sm text-gray-700 dark:bg-gray-800 dark:text-gray-300"
         >
-          El asistente estará disponible muy pronto. Mientras tanto, puedes revisar el catálogo o
-          escribirnos por WhatsApp.
+          Hola, puedes preguntarme por precios aproximados, fechas disponibles o enviarme una foto
+          de referencia para cotizar tu pedido.
+        </p>
+
+        <article
+          v-for="item in mensajes"
+          :key="item.id"
+          :class="[
+            'flex flex-col gap-1.5 rounded-xl px-3 py-2 text-sm',
+            item.rol === 'CLIENTE'
+              ? 'ml-6 bg-pink-600 text-white'
+              : 'mr-6 bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100',
+          ]"
+        >
+          <img
+            v-if="item.imagenDataUri"
+            data-test="chat-mensaje-imagen"
+            :src="item.imagenDataUri"
+            :alt="item.imagenNombre ? `Foto enviada: ${item.imagenNombre}` : 'Foto enviada'"
+            class="max-h-36 w-full rounded-lg object-cover"
+          />
+          <p class="whitespace-pre-wrap break-words">{{ item.texto }}</p>
+
+          <p
+            v-if="item.rango"
+            data-test="chat-rango"
+            class="rounded-lg bg-pink-50 px-2 py-1 text-xs font-medium text-pink-800 dark:bg-pink-950/60 dark:text-pink-200"
+          >
+            Rango aproximado: ${{ item.rango.precio_minimo }} – ${{ item.rango.precio_maximo }}
+            {{ item.rango.moneda }} (confirmado por la administradora)
+          </p>
+
+          <p
+            v-if="item.derivarAAsesor"
+            data-test="chat-handoff"
+            class="rounded-lg bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+          >
+            Un asesor del taller continuará atendiéndote personalmente.
+          </p>
+        </article>
+
+        <p
+          v-if="enviando"
+          role="status"
+          class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400"
+        >
+          <Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          Escribiendo…
+        </p>
+
+        <p
+          v-if="error"
+          data-test="chat-error"
+          role="alert"
+          class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300"
+        >
+          {{ error }}
         </p>
       </slot>
     </div>
 
     <slot name="compositor">
       <form
-        class="flex items-center gap-2 border-t border-pink-100 px-3 py-3 dark:border-gray-700"
-        @submit.prevent
+        data-test="chat-form"
+        class="flex items-end gap-2 border-t border-pink-100 px-3 py-2.5 dark:border-gray-700"
+        @submit.prevent="alEnviar"
       >
+        <ChatAdjuntarImagen ref="adjuntarControl" @cambio="alCambiarImagen" />
+
         <label :for="idMensaje" class="sr-only">Mensaje para el asistente</label>
         <input
           :id="idMensaje"
+          v-model="texto"
+          data-test="chat-input"
           type="text"
-          disabled
+          :disabled="enviando"
           placeholder="Escribe tu mensaje…"
-          class="w-full rounded-full border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
+          class="w-full rounded-full border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-pink-400 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100"
         />
+
         <button
           type="submit"
-          disabled
+          data-test="chat-enviar"
+          :disabled="!puedeEnviar"
           aria-label="Enviar mensaje"
-          class="rounded-full bg-pink-600 p-2 text-white opacity-60 dark:bg-pink-500"
+          class="rounded-full bg-pink-600 p-2 text-white transition-opacity disabled:opacity-50 dark:bg-pink-500"
         >
           <Send class="h-4 w-4" aria-hidden="true" />
         </button>
