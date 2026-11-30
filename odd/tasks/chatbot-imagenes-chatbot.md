@@ -69,12 +69,12 @@ S24 — El «parecido» se busca primero en el HISTORIAL PROPIO del cliente (sus
 | ID | Specs | Repo | Ruta | Commit |
 | -- | ----- | ---- | ---- | ------ |
 | T13 | S15, S17, S23, S24 | backend | worker | `eccc658` (S23 diferida a T17) |
-| T14 | S17 | backend | inline | — |
-| T15 | S16, S20 | backend | inline | — |
-| T16 | S21 | backend | worker | — |
-| T17 | S15-S20, S22-S24 | backend | inline | — |
-| T18 | S15 | frontend | inline | — |
-| T19 | todas | ambos | verify | — |
+| T14 | S17 | backend | inline | `39dc7ce` |
+| T15 | S16, S20 | backend | inline | `d268dfd` |
+| T16 | S21 | backend | inline | `7b9c7e5` |
+| T17 | S15-S20, S22-S24 | backend | inline | `dff81f6` |
+| T18 | S15 | frontend | inline | `530707a`, `4f9990e` |
+| T19 | todas | ambos | verify | verificado (L11) |
 
 ### Detalle
 
@@ -216,3 +216,35 @@ commit `eccc658` en main local, doc propio `odd/tasks/chatbot-analisis-imagenes.
   — la URL pública queda soportada para despliegue. Para T18, el contrato cliente→backend lo fija
   T7; candidato natural: data-URI en el POST, NO multipart como definitivo.
 - El backend sigue con T7 (formato SSE avisará antes de acoplar la burbuja).
+
+L7 — T14 cerrada en el backend (2026-11-29, commit `39dc7ce` en `AniaHechoAMano_Backend`):
+- Migración `20261129184000_fts_productos` aplicada a Neon (`unaccent`, `pg_trgm`, columna `busqueda_tsv`, triggers en `productos` y `Categorias`, backfill e índice GIN `productos_busqueda_tsv_idx`).
+- Helper parametrizado `src/productos/productos-fts.ts` (`buscarIdsProductosFts` + `ordenarPorIds`) con `plainto_tsquery('spanish', unaccent(...))`, `ts_rank` y respaldo `pg_trgm`/`LIKE` sin acentos.
+- Reemplazado `contains insensitive` en `buscar-productos.tool.ts`, `analizar-imagen.tool.ts` y `productos.service.ts` (`getProducts` preserva `sort` explícito y comportamiento sin `search`).
+- Verificación: RED observado en `productos-fts.spec.ts` → GREEN (`55/55` foco), suite completa `441 passed | 6 skipped`, `pnpm build` limpio. Risk: item 3 (`productos.service.ts:getProducts` compartido, cubierto con tests de regresión).
+
+L8 — T15 cerrada en el backend (2026-11-29, commit `d268dfd` en `AniaHechoAMano_Backend`):
+- Agregados `minutos_ocupados`, `porcentaje_ocupacion` y `ocupado` (umbral por defecto `UMBRAL_DIA_OCUPADO_PORCENTAJE = 80%`, aditivo/retrocompatible) en `DisponibilidadResponseDto`, `DiaDisponibilidadDto` y `DisponibilidadService` (`evaluar` y `getDias`).
+- `ConsultarDisponibilidadTool` expone además `fechas_holgadas` (`disponible && !ocupado`) para ofrecer días menos cargados (S16/S20).
+- Verificación: RED observado (2 failed) → GREEN (`42/42` en `disponibilidad.service.spec.ts` + `tools.spec.ts`), `pnpm build` limpio. Risk: none (campos aditivos).
+
+L9 — T16 cerrada en el backend (2026-11-29, commit `7b9c7e5` en `AniaHechoAMano_Backend`):
+- Migración `20261129190000_pagos_anticipo` aplicada a Neon (`enum MedioPago`, tabla `pagos` con FK a `pedidos`).
+- Reglas puras en `src/pagos/reglas-anticipo.ts` (`evaluarReglaAnticipo`: >100 MXN o >4h o `requiere_anticipo` → 50% y `ESPERANDO_ANTICIPO`; ≤100 MXN y ≤4h → libre `CONFIRMADO`; efectivo con anticipo → `requiereContactoAdmin: true`).
+- Módulo `PagosModule` (`POST/GET /api/pedidos/:pedidoId/pagos`) con confirmación automática a `CONFIRMADO` al cubrir el 50%; `PedidosService.confirmarPedido` y `cotizarPedido` integrados con `evaluarReglaAnticipo`.
+- Verificación: RED observado en `reglas-anticipo.spec.ts` → GREEN (`72/72` en `src/pagos/`, `pedidos.service.spec.ts`, `auth-boundary.spec.ts`), `pnpm build` limpio. Risk: item 3 (`pedidos.service.ts` compartido en confirmar/cotizar, tests actualizados a S21).
+
+L10 — T17 cerrada en el backend (2026-11-29, commit `dff81f6` en `AniaHechoAMano_Backend`):
+- Nueva tool `BuscarHistorialClienteTool` (`buscarHistorialCliente`, S18/S24 nivel 1) para consultar pedidos previos del propio cliente antes del catálogo general.
+- `CrearSolicitudTool` y `CrearSolicitudArgsDto` ampliados con `notas_sustitucion` (S19), `imagen_referencia` (S23 evidencia), `medio_pago`, `precio_estimado` y `tiempo_estimado_minutos` (evalúa `politica_anticipo` vía `evaluarReglaAnticipo`, S21).
+- `AgenteBotService` actualizado con `INSTRUCCION_SISTEMA` completa (S15–S24), soporte de `imagenes?: ImagenMensaje[]` en `responder()` (incluyendo turnos sólo-imagen), y derivación automática cuando `analizarImagen` marca `es_ajeno_al_negocio: true` (S22) o `crearSolicitud` exige contacto admin por pago en efectivo (S21).
+- Verificación: RED observado en `buscar-historial-cliente.tool.spec.ts` → GREEN (`78/78` en `src/agente-bot/`), `pnpm build` limpio. Risk: none.
+
+L11 — T7 (backend), T18 (frontend) y T19 (verificación) cerradas (2026-11-29):
+- **T7/T10/T11 (backend, commits `53c2721` y `0147c29`)**: `BotController` (`POST /api/bot/mensajes`, `GET /api/bot/conversacion-activa`, `GET /api/bot/admin/conversaciones`) + `BotConversacionService` con auth Bearer (`BUYER_ROLE`/`ADMIN_ROLES`), rate limit (`bot: 20/min`), persistencia de conversaciones/mensajes, borradores de cotización (`cotizaciones_borrador`, 48h) y transición automática a `HANDOFF` en derivaciones; `AgenteBotModule` registrado en `AppModule`.
+- **T18 (frontend, commits `530707a` y `4f9990e`)**: `useImagenAdjunta` (validación tipo/4MB + data-URI), `ChatAdjuntarImagen.vue`, `botService.ts`, `useChatConversacion.ts` y `ChatPanel.vue` conectado al endpoint real con vista previa en compositor, visor de imagen en hilo, rango aproximado y aviso de derivación.
+- **T19 (verificación)**:
+  - Backend: `54 passed | 2 skipped` (`460 passed | 6 skipped`), `pnpm build` limpio.
+  - Frontend: `53 passed` (`435` tests), `vue-tsc --noEmit` + `vite build` limpios (`1.04s`).
+  - Smoke en vivo contra `localhost:3001/api/bot/mensajes` sin token → `401 AUTHENTICATION_REQUIRED` (S8).
+  - Nota operativa: la prueba live contra el proveedor LLM sigue dependiendo de `LLM_API_KEY` en el entorno del stack.

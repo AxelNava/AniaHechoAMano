@@ -94,12 +94,12 @@ S21 — Pedidos de productos totalmente ajenos a lo que se ofrece se derivan dir
 | T3 | S4, S5, S6, S14 | backend | worker | `4197701`, `00bf26c`, docs `53056e6` |
 | T4 | S7, S14 | backend | inline | `3c19abf`, `27b992a`, docs `4298b32`, `8715586` |
 | T5 | S1, S10, S12, S14 | backend | worker | `b59fcb2`, docs `2c92c4c` |
-| T6 | S7 | backend | inline | — |
-| T7 | S1, S10 | backend | inline | — |
+| T6 | S7 | backend | inline | `d19e0d1` |
+| T7 | S1, S10 | backend | inline | `53c2721`, `0147c29` |
 | T8 | S8, S9 | frontend | worker | `e43da97` |
 | T9 | S2, S3 | backend | inline | — |
-| T10 | S5, S6 | backend | inline | — |
-| T11 | S2, S8 | backend + frontend | inline | — |
+| T10 | S5, S6 | backend | inline | `53c2721` (borrador en bot) |
+| T11 | S2, S8 | backend + frontend | inline | `53c2721` (backend + aviso chat; falta panel admin UI) |
 | T12 | todas | ambos | verify | — |
 
 ### Detalle
