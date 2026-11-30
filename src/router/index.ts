@@ -93,6 +93,11 @@ const router = createRouter({
           name: "admin-components-edit",
           component: () => import("@/views/ComponentEditView.vue"),
         },
+        {
+          path: "conversaciones",
+          name: "admin-conversaciones",
+          component: () => import("@/views/ConversacionesAdminView.vue"),
+        },
       ],
     },
     {

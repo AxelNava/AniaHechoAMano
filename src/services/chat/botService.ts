@@ -51,6 +51,27 @@ export interface ConversacionActivaBot {
   mensajes: MensajeHistorialBot[];
 }
 
+export interface ConversacionAdminResumen {
+  id: string;
+  cliente_id: number;
+  cliente_nombre: string;
+  estado: EstadoConversacionBot;
+  iniciado_en: string;
+  ultimo_mensaje: string | null;
+  ultimo_mensaje_en: string | null;
+}
+
+export interface ConversacionAdminDetalle {
+  id: string;
+  cliente_id: number;
+  cliente_nombre: string;
+  cliente_telefono: string | null;
+  estado: EstadoConversacionBot;
+  iniciado_en: string;
+  cerrado_en: string | null;
+  mensajes: MensajeHistorialBot[];
+}
+
 export function enviarMensajeBot(
   payload: EnviarMensajeBotPayload,
 ): Promise<RespuestaMensajeBot> {
@@ -66,4 +87,33 @@ export function obtenerConversacionActiva(): Promise<ConversacionActivaBot> {
     method: "GET",
     auth: "required",
   });
+}
+
+export function listarConversacionesAdmin(
+  estado?: EstadoConversacionBot,
+): Promise<ConversacionAdminResumen[]> {
+  const qs = estado ? `?estado=${encodeURIComponent(estado)}` : "";
+  return request<ConversacionAdminResumen[]>(`/bot/admin/conversaciones${qs}`, {
+    method: "GET",
+    auth: "required",
+  });
+}
+
+export function obtenerConversacionAdmin(id: string): Promise<ConversacionAdminDetalle> {
+  return request<ConversacionAdminDetalle>(`/bot/admin/conversaciones/${encodeURIComponent(id)}`, {
+    method: "GET",
+    auth: "required",
+  });
+}
+
+export function cerrarConversacionAdmin(
+  id: string,
+): Promise<{ id: string; estado: EstadoConversacionBot }> {
+  return request<{ id: string; estado: EstadoConversacionBot }>(
+    `/bot/admin/conversaciones/${encodeURIComponent(id)}/cerrar`,
+    {
+      method: "PATCH",
+      auth: "required",
+    },
+  );
 }
