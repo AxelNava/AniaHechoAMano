@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from "vue";
+import { computed, inject, useTemplateRef, watch } from "vue";
+import { getActivePinia } from "pinia";
+import { routeLocationKey, routerKey } from "vue-router";
 import { MessageCircle, X } from "lucide-vue-next";
 import ChatPanel from "./ChatPanel.vue";
 import { useChatBubbleVisibility } from "@/composables/chat/useChatBubbleVisibility";
 import { useChatBubblePosition } from "@/composables/chat/useChatBubblePosition";
 import { useChatPanel } from "@/composables/chat/useChatPanel";
+import { useAuthStore } from "@/stores/authStore";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Burbuja flotante del chat (T8, S8 y S9).
 //
-// Sólo con sesión y en rutas públicas. Se arrastra libremente por la UI, guarda
-// su posición en localStorage, se puede ocultar (con un control accesible para
-// mostrarla de nuevo) y abre/cierra el panel del asistente.
+// Visible en rutas públicas (con o sin sesión). Se arrastra libremente por la
+// UI, guarda su posición en localStorage, se puede ocultar (con un control
+// accesible para mostrarla de nuevo) y abre/cierra el panel del asistente.
 // ────────────────────────────────────────────────────────────────────────────
 
 const ID_PANEL = "ania-chat-panel";
@@ -24,6 +27,13 @@ const SEPARACION_PANEL = 12;
 
 const { visible, oculta, ocultar, mostrar } = useChatBubbleVisibility();
 const { abierto, alternar, cerrar } = useChatPanel();
+
+const pinia = getActivePinia();
+const authStore = pinia ? useAuthStore(pinia) : null;
+const autenticado = computed(() => authStore?.authenticated === true);
+
+const router = inject(routerKey, null);
+const ruta = inject(routeLocationKey, null);
 
 const contenedor = useTemplateRef<HTMLElement>("contenedor");
 const asa = useTemplateRef<HTMLButtonElement>("asa");
@@ -56,6 +66,17 @@ function alPulsarBurbuja(): void {
 function alOcultar(): void {
   cerrar();
   ocultar();
+}
+
+function alIniciarSesion(): void {
+  cerrar();
+  if (!router) return;
+
+  const returnUrl = typeof ruta?.fullPath === "string" && ruta.fullPath.length > 0
+    ? ruta.fullPath
+    : undefined;
+
+  void router.push(returnUrl ? { path: "/login", query: { returnUrl } } : { path: "/login" });
 }
 
 watch(mostrarBurbuja, (seMuestra) => {
@@ -105,7 +126,14 @@ watch(
       <X class="h-3 w-3" aria-hidden="true" />
     </button>
 
-    <ChatPanel v-if="abierto" :id="ID_PANEL" :class="clasesPanel" @cerrar="cerrar" />
+    <ChatPanel
+      v-if="abierto"
+      :id="ID_PANEL"
+      :autenticado="autenticado"
+      :class="clasesPanel"
+      @cerrar="cerrar"
+      @iniciar-sesion="alIniciarSesion"
+    />
   </div>
 
   <button

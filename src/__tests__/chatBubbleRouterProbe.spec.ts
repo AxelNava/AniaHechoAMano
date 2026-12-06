@@ -152,14 +152,16 @@ describe("S8/S9 · burbuja montada", () => {
     expect(w.find(panel).exists()).toBe(true);
   });
 
-  it("perder la sesión cierra burbuja y panel", async () => {
+  it("perder la sesión mantiene la burbuja y muestra el aviso de iniciar sesión en el panel", async () => {
     const w = await montar();
     (w.get(boton).element as HTMLElement).click();
     await nextTick();
     expect(w.find(panel).exists()).toBe(true);
     useAuthStore().user = null;
     await nextTick();
-    expect(w.find(sel).exists()).toBe(false);
-    expect(w.find(panel).exists()).toBe(false);
+    expect(w.find(sel).exists()).toBe(true);
+    expect(w.find(panel).exists()).toBe(true);
+    expect(w.find('[data-test="chat-requiere-sesion"]').exists()).toBe(true);
+    expect(w.find('[data-test="chat-form"]').exists()).toBe(false);
   });
 });

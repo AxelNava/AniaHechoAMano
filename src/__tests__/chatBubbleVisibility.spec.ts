@@ -12,7 +12,7 @@ import {
 import { useAuthStore } from "@/stores/authStore";
 
 // ────────────────────────────────────────────────────────────────────────────
-// Burbuja del chat (T8, S8): sólo con sesión y sólo en rutas públicas.
+// Burbuja del chat (T8, S8): visible en rutas públicas (con o sin sesión).
 // ────────────────────────────────────────────────────────────────────────────
 
 const perfilComprador = {
@@ -143,10 +143,10 @@ describe("useChatBubbleVisibility — sesión y ruta", () => {
     sessionStorage.clear();
   });
 
-  it("no muestra la burbuja sin sesión aunque la ruta sea pública", async () => {
+  it("muestra la burbuja sin sesión en una ruta pública", async () => {
     escenario = await montar("/", false);
 
-    expect(esVisible(escenario.wrapper)).toBe(false);
+    expect(esVisible(escenario.wrapper)).toBe(true);
   });
 
   it("muestra la burbuja con sesión en una ruta pública", async () => {
@@ -155,14 +155,14 @@ describe("useChatBubbleVisibility — sesión y ruta", () => {
     expect(esVisible(escenario.wrapper)).toBe(true);
   });
 
-  it("desaparece de forma reactiva cuando la sesión se limpia y vuelve al iniciarla", async () => {
+  it("mantiene la burbuja visible cuando la sesión se limpia en una ruta pública", async () => {
     escenario = await montar("/", true);
     const auth = useAuthStore(escenario.pinia);
     expect(esVisible(escenario.wrapper)).toBe(true);
 
     auth.user = null;
     await nextTick();
-    expect(esVisible(escenario.wrapper)).toBe(false);
+    expect(esVisible(escenario.wrapper)).toBe(true);
 
     auth.user = { profile: perfilComprador };
     await nextTick();

@@ -106,4 +106,16 @@ describe("ChatPanel (T18)", () => {
       "El asistente no está configurado.",
     );
   });
+
+  it("muestra aviso de iniciar sesión, oculta el compositor y no carga historial si no está autenticado", async () => {
+    const wrapper = mount(ChatPanel, { props: { id: "panel-test", autenticado: false } });
+    await flushPromises();
+
+    expect(historialMock).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-test="chat-requiere-sesion"]').text()).toContain("Inicia sesión");
+    expect(wrapper.find('[data-test="chat-form"]').exists()).toBe(false);
+
+    await wrapper.get('[data-test="chat-iniciar-sesion"]').trigger("click");
+    expect(wrapper.emitted("iniciarSesion")).toHaveLength(1);
+  });
 });

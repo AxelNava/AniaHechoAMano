@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
-import { mount, type VueWrapper } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia, type Pinia } from "pinia";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import type { UserProfile } from "oidc-client-ts";
@@ -14,8 +14,8 @@ import {
 import { useAuthStore } from "@/stores/authStore";
 
 // ────────────────────────────────────────────────────────────────────────────
-// Burbuja del chat (T8, S8 y S9): flotante, arrastrable, ocultable, sólo con
-// sesión y en rutas públicas. Se ejercita el componente real montado en el DOM.
+// Burbuja del chat (T8, S8 y S9): flotante, arrastrable, ocultable, visible en
+// rutas públicas (con o sin sesión; al abrir sin sesión pide iniciar sesión).
 // ────────────────────────────────────────────────────────────────────────────
 
 const ANCHO_PANTALLA = 1024;
@@ -94,6 +94,9 @@ const selector = {
   restaurar: '[data-test="chat-burbuja-restaurar"]',
   panel: '[data-test="chat-panel"]',
   cerrarPanel: '[data-test="chat-panel-cerrar"]',
+  requiereSesion: '[data-test="chat-requiere-sesion"]',
+  iniciarSesion: '[data-test="chat-iniciar-sesion"]',
+  form: '[data-test="chat-form"]',
 };
 
 function simularRectangulo(elemento: HTMLElement, x: number, y: number): void {
@@ -248,23 +251,41 @@ describe("ChatBubble", () => {
     expect(localStorage.getItem(CLAVE_BURBUJA_OCULTA)).toBe("false");
   });
 
-  it("no renderiza la burbuja sin sesión iniciada", async () => {
-    const escenario = await montar({ conSesion: false });
+  it("renderiza la burbuja sin sesión y al abrir pide iniciar sesión", async () => {
+    const escenario = await montar({ ruta: "/about", conSesion: false });
     wrapper = escenario.wrapper;
 
-    expect(wrapper.find(selector.burbuja).exists()).toBe(false);
-    expect(wrapper.find(selector.restaurar).exists()).toBe(false);
+    expect(wrapper.find(selector.burbuja).exists()).toBe(true);
+
+    await wrapper.get(selector.boton).trigger("click");
+    await nextTick();
+
+    expect(wrapper.find(selector.panel).exists()).toBe(true);
+    expect(wrapper.get(selector.requiereSesion).text()).toContain("Inicia sesión");
+    expect(wrapper.find(selector.form).exists()).toBe(false);
+
+    await wrapper.get(selector.iniciarSesion).trigger("click");
+    await flushPromises();
+
+    expect(escenario.router.currentRoute.value.path).toBe("/login");
+    expect(escenario.router.currentRoute.value.query.returnUrl).toBe("/about");
   });
 
-  it("desaparece de forma reactiva cuando la sesión se cierra", async () => {
+  it("mantiene la burbuja visible al cerrar sesión y muestra el aviso en el panel", async () => {
     const escenario = await montar();
     wrapper = escenario.wrapper;
     expect(wrapper.find(selector.burbuja).exists()).toBe(true);
 
+    await wrapper.get(selector.boton).trigger("click");
+    await nextTick();
+    expect(wrapper.find(selector.form).exists()).toBe(true);
+
     escenario.auth.user = null;
     await nextTick();
 
-    expect(wrapper.find(selector.burbuja).exists()).toBe(false);
+    expect(wrapper.find(selector.burbuja).exists()).toBe(true);
+    expect(wrapper.find(selector.requiereSesion).exists()).toBe(true);
+    expect(wrapper.find(selector.form).exists()).toBe(false);
   });
 
   it("se oculta en rutas de administración y de acceso, y reaparece en una pública", async () => {

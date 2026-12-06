@@ -1,16 +1,14 @@
 import { computed, inject, shallowRef } from "vue";
-import { getActivePinia } from "pinia";
 import { routeLocationKey } from "vue-router";
-import { useAuthStore } from "@/stores/authStore";
 
 // ────────────────────────────────────────────────────────────────────────────
 // Visibilidad de la burbuja del chat (T8, S8 y S9).
 //
-// Sólo hay burbuja cuando hay sesión y la ruta es pública: fuera del panel de
-// administración, de las pantallas de acceso/callback y de las rutas que exigen
-// sesión sin acceso anónimo. La preferencia de ocultarla vive en localStorage
-// como el resto de claves `ania_*`, y se ofrece un control para mostrarla otra
-// vez (la preferencia se reescribe al mostrarla).
+// La burbuja se muestra en rutas públicas (con o sin sesión): fuera del panel
+// de administración, de las pantallas de acceso/callback y de las rutas que
+// exigen sesión sin acceso anónimo. La preferencia de ocultarla vive en
+// localStorage como el resto de claves `ania_*`, y se ofrece un control para
+// mostrarla otra vez (la preferencia se reescribe al mostrarla).
 // ────────────────────────────────────────────────────────────────────────────
 
 export const CLAVE_BURBUJA_OCULTA = "ania_chat_burbuja_oculta";
@@ -74,13 +72,9 @@ export function guardarBurbujaOculta(
 
 export function useChatBubbleVisibility() {
   const ruta = inject(routeLocationKey, null);
-  const pinia = getActivePinia();
-  const authStore = pinia ? useAuthStore(pinia) : null;
   const oculta = shallowRef(leerBurbujaOculta());
 
-  const rutaPermitida = computed(() => esRutaPermitidaParaChat(ruta));
-  const conSesion = computed(() => authStore?.authenticated === true);
-  const visible = computed(() => conSesion.value && rutaPermitida.value);
+  const visible = computed(() => esRutaPermitidaParaChat(ruta));
 
   function ocultar(): void {
     oculta.value = true;
