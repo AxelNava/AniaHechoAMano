@@ -58,6 +58,7 @@ interface UseProductComponents {
     index: number,
     datos: DatosEdicionComponente,
     nombreProducto: string,
+    nombreCopiaPersonalizado?: string,
   ) => Promise<boolean>;
   editarComponenteGlobal: (index: number, datos: DatosEdicionComponente) => Promise<boolean>;
 }
@@ -132,6 +133,7 @@ export function useProductComponents(): UseProductComponents {
     index: number,
     datos: DatosEdicionComponente,
     nombreProducto: string,
+    nombreCopiaPersonalizado?: string,
   ): Promise<boolean> => {
     const fila = filas.value[index];
     if (!fila || typeof fila.componente_id !== "number") return false;
@@ -146,11 +148,12 @@ export function useProductComponents(): UseProductComponents {
 
     guardando.value = true;
     try {
-      // La copia usa el nombre ORIGINAL del store como base, aunque el usuario
-      // haya editado el campo nombre en el formulario.
+      const nombreBase = datos.nombre.trim() || original.nombre;
+      const nombreFinal =
+        nombreCopiaPersonalizado?.trim() || nombreCopiaComponente(nombreBase, nombreProducto);
       const copia = await componentsApi.createComponentes({
         tipo: datos.tipo,
-        nombre: nombreCopiaComponente(original.nombre, nombreProducto),
+        nombre: nombreFinal,
         descripcion: datos.descripcion,
         unidad_medida: datos.unidad_medida,
         requiere_pedido_previo: datos.requiere_pedido_previo,
@@ -167,6 +170,9 @@ export function useProductComponents(): UseProductComponents {
       fila.componente_id = copia.id;
       toast.success("Copia del componente creada para este producto");
       return true;
+    } catch (_) {
+      toast.error("No se pudo crear la copia del componente. Verifica tu conexión e intenta de nuevo.");
+      return false;
     } finally {
       guardando.value = false;
     }
@@ -197,6 +203,9 @@ export function useProductComponents(): UseProductComponents {
       componentsStore.updateComponent(fila.componente_id, actualizado);
       toast.success("Componente actualizado para todos los productos");
       return true;
+    } catch (_) {
+      toast.error("No se pudo actualizar el componente. Verifica tu conexión e intenta de nuevo.");
+      return false;
     } finally {
       guardando.value = false;
     }

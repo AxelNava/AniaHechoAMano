@@ -17,7 +17,7 @@ const {
   getCategories: vi.fn(),
   fetchCategories: vi.fn(),
   fetchComponents: vi.fn(),
-  router: { back: vi.fn() },
+  router: { back: vi.fn(), push: vi.fn() },
 }));
 
 const categories = ref([{ id: 1, nombre: "Piñatas" }]);
@@ -26,6 +26,7 @@ const components = ref([]);
 vi.mock("vue-router", () => ({
   useRouter: () => router,
   useRoute: () => ({ params: { id: "7" } }),
+  onBeforeRouteLeave: vi.fn(),
 }));
 
 vi.mock("vue-sonner", () => ({
@@ -76,6 +77,7 @@ const global = {
   stubs: {
     ProductImagesManager: { template: "<div />" },
     ProductComponentsManager: { template: "<div />" },
+    RouterLink: { template: "<a><slot /></a>" },
   },
 };
 
@@ -195,5 +197,42 @@ describe("Product admin policy forms", () => {
     expect(formData.get("activo")).toBe("true");
     expect(formData.get("componentes")).toBe("[]");
     expect(formData.get("imagenes_existentes")).toBe("[]");
+  });
+
+  it("asocia labels con inputs, valida precio no negativo y muestra error recuperable de categorías", async () => {
+    getProductById.mockResolvedValue({ ...productResponse });
+    getCategories.mockRejectedValueOnce(new Error("Fallo de red"));
+    const wrapper = mount(ProductEditView, { global });
+
+    await flushPromises();
+    expect(wrapper.find('label[for="product-name"]').exists()).toBe(true);
+    expect(wrapper.find("#product-name").exists()).toBe(true);
+    expect(wrapper.find('label[for="product-price"]').exists()).toBe(true);
+    expect(wrapper.get("#product-price").attributes("min")).toBe("0");
+    expect(wrapper.find('label[for="product-description"]').exists()).toBe(true);
+    expect(wrapper.find('label[for="product-category"]').exists()).toBe(true);
+    expect(wrapper.get("#product-category-error").text()).toContain("Fallo de red");
+
+    await wrapper.get("#product-price").setValue("-10");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(updateProductWithImages).not.toHaveBeenCalled();
+    expect(wrapper.get("#product-price").attributes("aria-invalid")).toBe("true");
+  });
+
+  it("no desmonta el formulario ni oculta controles al vaciar el nombre e intentar guardar", async () => {
+    getProductById.mockResolvedValue({ ...productResponse });
+    const wrapper = mount(ProductEditView, { global });
+
+    await flushPromises();
+    await wrapper.get("#product-name").setValue("   ");
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+
+    expect(updateProductWithImages).not.toHaveBeenCalled();
+    expect(wrapper.find("form").exists()).toBe(true);
+    expect(wrapper.find("#activo").exists()).toBe(true);
+    expect(wrapper.get("#product-name").attributes("aria-invalid")).toBe("true");
+    expect(wrapper.get("#product-name-error").text()).toContain("nombre válido");
   });
 });

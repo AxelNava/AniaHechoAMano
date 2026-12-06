@@ -135,18 +135,16 @@ describe("useProductComponents", () => {
   });
 
   describe("crearCopiaParaProducto", () => {
-    it("crea la copia con el nombre ORIGINAL del store como base y forzarCreacion", async () => {
+    it("crea la copia usando el nombre editado como base (o personalizado) y forzarCreacion", async () => {
       const store = useComponentsStore();
       store.components = [componenteBase()];
       createComponentes.mockResolvedValue(
-        componenteBase({ id: 99, nombre: "Papel Crepé - copia para Piñata Luna" }),
+        componenteBase({ id: 99, nombre: "Papel editado por el usuario - copia para Piñata Luna" }),
       );
 
       const receta = useProductComponents();
       receta.setReceta([{ componente_id: 1, cantidad: 2 }]);
 
-      // El usuario editó el nombre en el formulario, pero la copia debe partir
-      // del nombre original del store.
       const exito = await receta.crearCopiaParaProducto(
         0,
         datosEdicion({ nombre: "Papel editado por el usuario" }),
@@ -156,7 +154,7 @@ describe("useProductComponents", () => {
       expect(exito).toBe(true);
       expect(createComponentes).toHaveBeenCalledWith({
         tipo: "MATERIAL",
-        nombre: "Papel Crepé - copia para Piñata Luna",
+        nombre: "Papel editado por el usuario - copia para Piñata Luna",
         descripcion: "Pliego de papel",
         unidad_medida: "pliego",
         requiere_pedido_previo: false,
@@ -254,6 +252,24 @@ describe("useProductComponents", () => {
       expect(exito).toBe(false);
       expect(store.components[0].nombre).toBe("Papel Crepé");
       expect(toastError).toHaveBeenCalled();
+      expect(receta.guardando.value).toBe(false);
+    });
+
+    it("si el API lanza un error de red en copia o edición global avisa con toast y devuelve false", async () => {
+      const store = useComponentsStore();
+      store.components = [componenteBase()];
+      createComponentes.mockRejectedValue(new Error("Network down"));
+      updateComponente.mockRejectedValue(new Error("Network down"));
+
+      const receta = useProductComponents();
+      receta.setReceta([{ componente_id: 1, cantidad: 2 }]);
+
+      const copiaOk = await receta.crearCopiaParaProducto(0, datosEdicion(), "Piñata Luna");
+      const globalOk = await receta.editarComponenteGlobal(0, datosEdicion());
+
+      expect(copiaOk).toBe(false);
+      expect(globalOk).toBe(false);
+      expect(toastError).toHaveBeenCalledTimes(2);
       expect(receta.guardando.value).toBe(false);
     });
   });

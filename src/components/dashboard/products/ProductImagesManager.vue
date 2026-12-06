@@ -1,7 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { toast } from "vue-sonner";
+import { ArrowDown, ArrowUp, ImageOff, Plus, RotateCcw, Trash2, Upload, ZoomIn, ZoomOut } from "lucide-vue-next";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { resolveProductImageUrl } from "@/services/products/productApi";
-import { useProductImages } from "@/composables/products/useProductImages";
+import { normalizeProductImages, useProductImages } from "@/composables/products/useProductImages";
 import type { ProductImageItem } from "@/types/products/ProductDto";
 
 const props = withDefaults(
@@ -13,15 +23,17 @@ const props = withDefaults(
   {
     disabled: false,
     titulo: "Imágenes del producto",
-    subtitulo: "Ordena las imágenes como aparecerán en el carrusel del cliente.",
+    subtitulo: "Ordena con las flechas o arrastrando. Se aplica al guardar el producto.",
   },
 );
 
 const model = defineModel<ProductImageItem[]>({ default: [] });
 
 const fileInput = useTemplateRef<HTMLInputElement>("fileInput");
+const replaceInput = useTemplateRef<HTMLInputElement>("replaceInput");
 const previewScroller = useTemplateRef<HTMLDivElement>("previewScroller");
 const draggedIndex = shallowRef<number | null>(null);
+const replaceTargetIndex = shallowRef<number | null>(null);
 const syncSignature = shallowRef("");
 const selectedImage = shallowRef<ProductImageItem | null>(null);
 const previewZoom = shallowRef(1);
@@ -30,7 +42,9 @@ const previewPanStartX = shallowRef(0);
 const previewPanStartY = shallowRef(0);
 const previewScrollStartLeft = shallowRef(0);
 const previewScrollStartTop = shallowRef(0);
-const isPreviewPointerLocked = shallowRef(false);
+const brokenImageIds = ref<Set<string>>(new Set());
+const ultimaImagenEliminada = shallowRef<{ index: number; item: ProductImageItem } | null>(null);
+const anuncioOrden = shallowRef("");
 
 const minPreviewZoom = 0.5;
 const maxPreviewZoom = 3;
@@ -51,6 +65,8 @@ watch(
 
     syncSignature.value = nextSignature;
     setImages(nextImages);
+    brokenImageIds.value = new Set();
+    ultimaImagenEliminada.value = null;
   },
   { immediate: true, deep: true },
 );
@@ -68,6 +84,7 @@ watch(
 );
 
 const hasImages = computed(() => images.value.length > 0);
+const isPreviewOpen = computed(() => selectedImage.value !== null);
 const selectedImageAlt = computed(() => selectedImage.value?.alt || "Vista ampliada del producto");
 const previewZoomLabel = computed(() => `${Math.round(previewZoom.value * 100)}%`);
 const previewContentStyle = computed(() => ({
@@ -75,8 +92,23 @@ const previewContentStyle = computed(() => ({
   width: `${previewZoom.value * 100}%`,
 }));
 const previewScrollerClasses = computed(() =>
-  isPreviewPanning.value ? "cursor-none select-none" : "cursor-grab select-none",
+  isPreviewPanning.value ? "cursor-grabbing select-none" : "cursor-grab select-none",
 );
+
+const isBroken = (id: string) => brokenImageIds.value.has(id);
+
+const markBroken = (id: string) => {
+  const next = new Set(brokenImageIds.value);
+  next.add(id);
+  brokenImageIds.value = next;
+};
+
+const clearBroken = (id: string) => {
+  if (!brokenImageIds.value.has(id)) return;
+  const next = new Set(brokenImageIds.value);
+  next.delete(id);
+  brokenImageIds.value = next;
+};
 
 const normalizeZoom = (value: number) =>
   Math.min(maxPreviewZoom, Math.max(minPreviewZoom, Number(value.toFixed(2))));
@@ -131,10 +163,6 @@ const removePreviewPanListeners = () => {
 const stopPreviewPan = () => {
   removePreviewPanListeners();
   isPreviewPanning.value = false;
-
-  if (document.pointerLockElement === previewScroller.value) {
-    document.exitPointerLock();
-  }
 };
 
 const openFilePicker = () => {
@@ -142,21 +170,66 @@ const openFilePicker = () => {
   fileInput.value?.click();
 };
 
+const openReplacePicker = (index: number) => {
+  if (props.disabled) return;
+  replaceTargetIndex.value = index;
+  replaceInput.value?.click();
+};
+
 const handleFilesSelected = (event: Event) => {
   const input = event.target as HTMLInputElement;
   if (input.files) {
+    const files = Array.from(input.files);
+    const invalidCount = files.filter((file) => !file.type.startsWith("image/")).length;
+    if (invalidCount > 0) {
+      toast.error(
+        invalidCount === 1
+          ? "Se omitió 1 archivo porque no es una imagen compatible."
+          : `Se omitieron ${invalidCount} archivos porque no son imágenes compatibles.`,
+      );
+    }
+    ultimaImagenEliminada.value = null;
     addImages(input.files);
   }
   input.value = "";
 };
 
-const handleReplaceSelected = (event: Event, index: number) => {
+const handleReplaceSelected = (event: Event) => {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
-  if (file) {
+  const index = replaceTargetIndex.value;
+  if (file && index !== null) {
+    const previous = images.value[index];
+    if (previous) clearBroken(previous.id);
     replaceImage(index, file);
   }
+  replaceTargetIndex.value = null;
   input.value = "";
+};
+
+const handleRemoveImage = (index: number) => {
+  if (props.disabled) return;
+  const removed = images.value[index];
+  if (!removed) return;
+
+  ultimaImagenEliminada.value = { index, item: { ...removed } };
+  removeImage(index);
+};
+
+const deshacerEliminarImagen = () => {
+  const saved = ultimaImagenEliminada.value;
+  if (!saved) return;
+
+  const restoredItem: ProductImageItem = saved.item.file
+    ? { ...saved.item, previewUrl: URL.createObjectURL(saved.item.file) }
+    : { ...saved.item };
+
+  clearBroken(restoredItem.id);
+  const restored = [...images.value];
+  const targetIndex = Math.min(saved.index, restored.length);
+  restored.splice(targetIndex, 0, restoredItem);
+  setImages(normalizeProductImages(restored));
+  ultimaImagenEliminada.value = null;
 };
 
 const handleDragStart = (index: number) => {
@@ -177,14 +250,20 @@ const handleDragEnd = () => {
 const moveImageUp = (index: number) => {
   if (props.disabled || index <= 0) return;
   moveImage(index, index - 1);
+  anuncioOrden.value =
+    index - 1 === 0
+      ? "Imagen movida al puesto 1 (portada del carrusel)."
+      : `Imagen movida al puesto ${index}.`;
 };
 
 const moveImageDown = (index: number) => {
   if (props.disabled || index >= images.value.length - 1) return;
   moveImage(index, index + 1);
+  anuncioOrden.value = `Imagen movida al puesto ${index + 2}.`;
 };
 
 const openImagePreview = (image: ProductImageItem) => {
+  if (isBroken(image.id)) return;
   resetPreviewZoom();
   stopPreviewPan();
   selectedImage.value = image;
@@ -194,6 +273,10 @@ const closeImagePreview = () => {
   resetPreviewZoom();
   stopPreviewPan();
   selectedImage.value = null;
+};
+
+const onPreviewOpenChange = (open: boolean) => {
+  if (!open) closeImagePreview();
 };
 
 const handlePreviewWheel = (event: WheelEvent) => {
@@ -213,7 +296,6 @@ const handlePreviewPanStart = (event: PointerEvent) => {
 
   event.preventDefault();
   isPreviewPanning.value = true;
-  isPreviewPointerLocked.value = false;
   previewPanStartX.value = event.clientX;
   previewPanStartY.value = event.clientY;
   previewScrollStartLeft.value = previewScroller.value.scrollLeft;
@@ -224,87 +306,89 @@ const handlePreviewPanStart = (event: PointerEvent) => {
   document.addEventListener("pointercancel", stopPreviewPan);
   document.addEventListener("visibilitychange", stopPreviewPan);
   window.addEventListener("blur", stopPreviewPan);
-
-  previewScroller.value.requestPointerLock?.();
 };
 
 const handlePreviewPanMove = (event: PointerEvent) => {
   if (!isPreviewPanning.value || !previewScroller.value) return;
 
   event.preventDefault();
-  if (isPreviewPointerLocked.value) {
-    previewScroller.value.scrollLeft -= event.movementX;
-    previewScroller.value.scrollTop -= event.movementY;
-    return;
-  }
-
   previewScroller.value.scrollLeft = previewScrollStartLeft.value - (event.clientX - previewPanStartX.value);
   previewScroller.value.scrollTop = previewScrollStartTop.value - (event.clientY - previewPanStartY.value);
-};
-
-const handlePreviewPointerLockChange = () => {
-  isPreviewPointerLocked.value = document.pointerLockElement === previewScroller.value;
-};
-
-const preventPreviewContextMenu = (event: MouseEvent) => {
-  event.preventDefault();
 };
 
 const handleImageError = (event: Event, image: ProductImageItem) => {
   const fallbackUrl = image.existingUrl ? resolveProductImageUrl(image.existingUrl) : "";
   const element = event.target as HTMLImageElement;
 
-  if (fallbackUrl && element.src !== fallbackUrl) {
+  if (fallbackUrl && element.dataset.fallbackTried !== "true" && element.src !== fallbackUrl) {
+    element.dataset.fallbackTried = "true";
     element.src = fallbackUrl;
+    return;
   }
-};
 
-document.addEventListener("pointerlockchange", handlePreviewPointerLockChange);
+  markBroken(image.id);
+};
 
 onUnmounted(() => {
   stopPreviewPan();
-  document.removeEventListener("pointerlockchange", handlePreviewPointerLockChange);
 });
 </script>
 
 <template>
-  <section class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-    <div class="mb-4 flex items-start justify-between gap-4">
+  <section class="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 class="text-lg font-semibold text-gray-800">{{ titulo }}</h2>
-        <p class="mt-1 text-sm text-gray-500">
+        <h2 class="text-base font-semibold text-foreground">{{ titulo }}</h2>
+        <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
           {{ subtitulo }}
         </p>
       </div>
-      <button
+      <Button
         type="button"
+        variant="secondary"
+        size="sm"
         :disabled="disabled"
-        class="shrink-0 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+        class="shrink-0 border border-brand-border bg-brand-surface text-brand-ink hover:bg-brand-surface-hover"
         @click="openFilePicker"
       >
-        Agregar
-      </button>
+        <Plus class="size-4" aria-hidden="true" />
+        <span>Agregar</span>
+      </Button>
     </div>
 
     <input
       ref="fileInput"
       type="file"
-      class="hidden"
+      class="sr-only"
+      tabindex="-1"
       accept="image/*"
       multiple
       :disabled="disabled"
       @change="handleFilesSelected"
     />
 
+    <input
+      ref="replaceInput"
+      type="file"
+      class="sr-only"
+      tabindex="-1"
+      accept="image/*"
+      :disabled="disabled"
+      @change="handleReplaceSelected"
+    />
+
     <button
       v-if="!hasImages"
       type="button"
       :disabled="disabled"
-      class="flex w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 px-6 py-10 text-center transition-colors hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+      class="flex w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-border bg-muted/40 px-6 py-10 text-center transition-colors hover:border-brand-border hover:bg-brand-surface/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
       @click="openFilePicker"
     >
-      <span class="text-sm font-semibold text-gray-700">No hay imágenes agregadas</span>
-      <span class="mt-1 text-sm text-gray-500">Selecciona una o varias imágenes para previsualizarlas.</span>
+      <Upload class="mb-2 size-6 text-muted-foreground" aria-hidden="true" />
+      <span class="text-sm font-semibold text-foreground">No hay imágenes agregadas</span>
+      <span class="mt-1 text-xs text-muted-foreground">
+        Selecciona una o varias fotos para el carrusel.
+      </span>
     </button>
 
     <div v-else class="space-y-3">
@@ -312,186 +396,219 @@ onUnmounted(() => {
         v-for="(image, index) in images"
         :key="image.id"
         :draggable="!disabled"
-        class="group rounded-lg border border-gray-200 bg-gray-50 p-3 transition-colors hover:border-blue-200 hover:bg-blue-50/50"
+        class="group rounded-lg border border-border bg-muted/30 p-3 transition-colors hover:border-brand-border hover:bg-muted/60"
         :class="draggedIndex === index ? 'opacity-50' : ''"
         @dragstart="handleDragStart(index)"
         @dragover.prevent
         @drop.prevent="handleDrop(index)"
         @dragend="handleDragEnd"
       >
-        <div class="flex gap-3">
+        <div class="flex items-start gap-2.5 sm:gap-3">
           <button
             type="button"
-            class="relative h-24 w-24 shrink-0 overflow-hidden rounded-md bg-gray-200 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+            :disabled="isBroken(image.id)"
+            :aria-label="
+              isBroken(image.id)
+                ? `Imagen ${index + 1} no disponible`
+                : `Ampliar ${image.isPrimary ? 'portada del carrusel' : `imagen ${index + 1}`}`
+            "
+            class="group/thumb relative h-20 w-20 shrink-0 overflow-hidden rounded-md border border-border bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-default"
             @click="openImagePreview(image)"
           >
+            <div
+              v-if="isBroken(image.id)"
+              class="flex h-full w-full flex-col items-center justify-center gap-1 p-1.5 text-center text-muted-foreground"
+            >
+              <ImageOff class="size-5 shrink-0" aria-hidden="true" />
+              <span class="text-xs leading-tight">Sin vista</span>
+            </div>
             <img
+              v-else
               :src="image.previewUrl"
               :alt="image.alt || `Imagen ${index + 1} del producto`"
               class="h-full w-full object-cover"
               @error="handleImageError($event, image)"
             />
             <span
-              class="absolute left-1 top-1 rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-white"
+              class="absolute left-1 top-1 rounded-full bg-black/75 px-1.5 py-0.5 text-xs font-semibold leading-none text-white tabular-nums"
             >
               {{ index + 1 }}
             </span>
             <span
-              class="absolute inset-x-0 bottom-0 bg-black/60 px-2 py-1 text-center text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100"
+              v-if="!isBroken(image.id)"
+              class="absolute inset-x-0 bottom-0 bg-black/70 px-1.5 py-0.5 text-center text-xs font-medium text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 group-focus-visible/thumb:opacity-100"
             >
-              Ver imagen
+              Ver
             </span>
           </button>
 
-          <div class="flex shrink-0 flex-col justify-center gap-1.5">
-            <button
+          <div class="flex shrink-0 flex-col gap-1">
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               :disabled="disabled || index === 0"
-              class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Mover imagen hacia arriba"
+              class="size-8"
+              :aria-label="`Mover imagen ${index + 1} hacia arriba`"
               @click="moveImageUp(index)"
             >
-              ↑
-            </button>
-            <button
+              <ArrowUp class="size-3.5" aria-hidden="true" />
+            </Button>
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               :disabled="disabled || index === images.length - 1"
-              class="flex h-9 w-9 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-600 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Mover imagen hacia abajo"
+              class="size-8"
+              :aria-label="`Mover imagen ${index + 1} hacia abajo`"
               @click="moveImageDown(index)"
             >
-              ↓
-            </button>
+              <ArrowDown class="size-3.5" aria-hidden="true" />
+            </Button>
           </div>
 
           <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-semibold text-gray-800">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-sm font-semibold text-foreground">
                 {{ image.isPrimary ? "Portada del carrusel" : `Imagen ${index + 1}` }}
               </span>
               <span
                 v-if="image.isPrimary"
-                class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700"
+                class="rounded-full bg-brand-surface px-2 py-0.5 text-xs font-medium text-brand-ink"
               >
                 Principal
               </span>
             </div>
-            <p class="mt-1 truncate text-xs text-gray-500">
-              {{ image.file?.name || image.existingUrl || "Imagen existente" }}
-            </p>
-            <p class="mt-2 text-xs text-gray-500">
-              Usa las flechas para reordenar, o arrastra esta tarjeta en pantallas grandes.
-            </p>
 
-            <div class="mt-3 flex flex-wrap gap-2">
-              <label
-                class="inline-flex cursor-pointer items-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-100"
-                :class="disabled ? 'pointer-events-none opacity-50' : ''"
-              >
-                Cambiar imagen
-                <input
-                  type="file"
-                  class="hidden"
-                  accept="image/*"
-                  :disabled="disabled"
-                  @change="handleReplaceSelected($event, index)"
-                />
-              </label>
-              <button
-                type="button"
-                :disabled="disabled"
-                class="rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                @click="removeImage(index)"
-              >
-                Eliminar
-              </button>
-            </div>
+            <p v-if="isBroken(image.id)" class="mt-1 text-xs text-destructive">
+              No se pudo cargar. Reemplázala o elimínala.
+            </p>
+            <p v-else-if="image.file?.name" class="mt-1 truncate text-xs text-muted-foreground">
+              Nueva: {{ image.file.name }}
+            </p>
           </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-2 border-t border-border/60 pt-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            :disabled="disabled"
+            :aria-label="`Cambiar imagen ${index + 1}`"
+            @click="openReplacePicker(index)"
+          >
+            Cambiar imagen
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            :disabled="disabled"
+            :aria-label="`Eliminar imagen ${index + 1}`"
+            class="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            @click="handleRemoveImage(index)"
+          >
+            <Trash2 class="size-3.5" aria-hidden="true" />
+            <span>Eliminar</span>
+          </Button>
         </div>
       </article>
     </div>
 
-    <Teleport to="body">
-      <div
-        v-if="selectedImage"
-        class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="selectedImageAlt"
-        @click.self="closeImagePreview"
+    <p aria-live="polite" class="sr-only">{{ anuncioOrden }}</p>
+
+    <div v-if="ultimaImagenEliminada"
+      role="status"
+      class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+    >
+      <span>Imagen quitada (se aplicará al guardar).</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="h-7 px-2 text-xs text-brand-ink hover:bg-brand-surface"
+        @click="deshacerEliminarImagen"
       >
+        <RotateCcw class="size-3.5" aria-hidden="true" />
+        <span>Deshacer</span>
+      </Button>
+    </div>
+
+    <Dialog :open="isPreviewOpen" @update:open="onPreviewOpenChange">
+      <DialogContent
+        class="flex h-[90dvh] max-h-[90dvh] max-w-5xl flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+        @wheel="handlePreviewWheel"
+      >
+        <DialogHeader class="shrink-0 border-b border-border px-5 py-3.5">
+          <DialogTitle class="text-base">{{ selectedImageAlt }}</DialogTitle>
+          <DialogDescription class="text-xs">
+            Usa los controles o Ctrl + rueda para acercar y arrastra para recorrer la imagen.
+          </DialogDescription>
+        </DialogHeader>
+
         <div
-          class="relative flex h-[92vh] max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
-          @wheel="handlePreviewWheel"
-          @contextmenu="preventPreviewContextMenu"
+          v-if="selectedImage"
+          ref="previewScroller"
+          class="min-h-0 flex-1 overflow-auto bg-neutral-950 p-6 touch-none"
+          :class="previewScrollerClasses"
+          @pointerdown="handlePreviewPanStart"
         >
-          <div class="flex shrink-0 items-center justify-end border-b border-gray-200 bg-white px-4 py-3">
-            <button
-              type="button"
-              class="rounded-full bg-black/80 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-black"
-              @click="closeImagePreview"
+          <div class="grid min-h-full min-w-full">
+            <div
+              class="m-auto shrink-0 transition-[height,width] duration-150 ease-out"
+              :style="previewContentStyle"
             >
-              Cerrar
-            </button>
-          </div>
-          <div
-            ref="previewScroller"
-            class="min-h-0 flex-1 overflow-auto bg-gray-950 p-6 touch-none"
-            :class="previewScrollerClasses"
-            @pointerdown="handlePreviewPanStart"
-          >
-            <div class="grid min-h-full min-w-full">
-              <div
-                class="m-auto shrink-0 transition-[height,width] duration-150 ease-out"
-                :style="previewContentStyle"
-              >
-                <img
-                  :src="selectedImage.previewUrl"
-                  :alt="selectedImageAlt"
-                  class="h-full w-full object-contain"
-                  draggable="false"
-                  @dragstart.prevent
-                  @error="handleImageError($event, selectedImage)"
-                />
-              </div>
+              <img
+                :src="selectedImage.previewUrl"
+                :alt="selectedImageAlt"
+                class="h-full w-full object-contain"
+                draggable="false"
+                @dragstart.prevent
+                @error="handleImageError($event, selectedImage)"
+              />
             </div>
           </div>
-          <div
-            class="m-3 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 shadow-inner"
-          >
-            <button
-              type="button"
-              class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
-              :disabled="previewZoom <= minPreviewZoom"
-              @click="zoomOutPreview"
-            >
-              Alejar
-            </button>
-            <span class="min-w-14 text-center text-sm font-semibold text-gray-700">
-              {{ previewZoomLabel }}
-            </span>
-            <button
-              type="button"
-              class="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
-              :disabled="previewZoom >= maxPreviewZoom"
-              @click="zoomInPreview"
-            >
-              Acercar
-            </button>
-            <button
-              type="button"
-              class="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-              @click="resetPreviewZoom"
-            >
-              Restablecer
-            </button>
-            <span class="basis-full text-center text-xs text-gray-500">
-              Usa los botones para acercar o alejar, y arrastra con el dedo o el ratón para
-              desplazarte por la imagen.
-            </span>
-          </div>
         </div>
-      </div>
-    </Teleport>
+
+        <div class="flex shrink-0 flex-wrap items-center justify-center gap-2 border-t border-border bg-card px-4 py-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            :disabled="previewZoom <= minPreviewZoom"
+            @click="zoomOutPreview"
+          >
+            <ZoomOut class="size-4" aria-hidden="true" />
+            <span>Alejar</span>
+          </Button>
+          <span
+            aria-live="polite"
+            class="min-w-14 text-center text-sm font-semibold tabular-nums text-foreground"
+          >
+            {{ previewZoomLabel }}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            :disabled="previewZoom >= maxPreviewZoom"
+            @click="zoomInPreview"
+          >
+            <ZoomIn class="size-4" aria-hidden="true" />
+            <span>Acercar</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            class="bg-brand-cta text-brand-cta-foreground hover:bg-brand-cta-hover"
+            @click="resetPreviewZoom"
+          >
+            <RotateCcw class="size-4" aria-hidden="true" />
+            <span>Restablecer</span>
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   </section>
 </template>

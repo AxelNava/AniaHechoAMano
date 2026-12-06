@@ -7,7 +7,7 @@ import AppContent from "@/components/app-content.vue";
 <template>
   <AppShell variant="header">
     <AdminHeader />
-    <AppContent variant="header" class="overflow-x-hidden flex-1 bg-white dark:bg-gray-950 pt-6">
+    <AppContent variant="header" class="overflow-x-clip flex-1 bg-white dark:bg-gray-950 pt-6">
       <router-view />
     </AppContent>
   </AppShell>
