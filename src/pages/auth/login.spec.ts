@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LoginPage from "./login.vue";
 
 const mocks = vi.hoisted(() => ({
-  route: { query: { returnUrl: "/pedido?paso=2" } },
+  route: { query: { returnUrl: "/pedido?paso=2" } as Record<string, string | undefined> },
   router: { replace: vi.fn() },
   store: {
     authenticated: false,
@@ -24,8 +24,9 @@ vi.mock("@/stores/authStore", () => ({
 
 describe("login hospedado", () => {
   beforeEach(() => {
+    sessionStorage.clear();
     const store = reactive(mocks.store);
-    mocks.route.query.returnUrl = "/pedido?paso=2";
+    mocks.route.query = { returnUrl: "/pedido?paso=2" };
     store.authenticated = false;
     store.loading = false;
     store.error = null;
@@ -101,5 +102,19 @@ describe("login hospedado", () => {
     await wrapper.get("button").trigger("click");
 
     expect(store.signin).toHaveBeenCalledTimes(2);
+  });
+
+  it("detiene la redirección automática ante un bucle de sesión y permite reintentar manualmente", async () => {
+    mocks.route.query = { returnUrl: "/admin/products", error: "session-loop" };
+    const wrapper = mount(LoginPage);
+
+    expect(mocks.store.signin).not.toHaveBeenCalled();
+    expect(wrapper.get('[role="alert"]').text()).toContain("API rechazó");
+    expect(wrapper.get("button").text()).toContain("Reintentar");
+
+    await wrapper.get("button").trigger("click");
+
+    expect(mocks.store.signin).toHaveBeenCalledOnce();
+    expect(mocks.store.signin).toHaveBeenCalledWith("/admin/products");
   });
 });

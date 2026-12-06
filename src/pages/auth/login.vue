@@ -2,6 +2,7 @@
 import { computed, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ADMIN_RETURN_URL, sanitizeReturnUrl } from "@/auth/authService";
+import { resetAutoReauthGuard } from "@/auth/authLoopGuard";
 import { useAuthStore } from "@/stores/authStore";
 
 const authEntryPaths = new Set([
@@ -17,6 +18,14 @@ const authStore = useAuthStore();
 const redirectStarted = shallowRef(false);
 const sessionRedirectStarted = shallowRef(false);
 const redirectError = shallowRef<string | null>(null);
+const loopDismissed = shallowRef(false);
+
+const SESSION_LOOP_ERROR =
+  "La sesión se renovó, pero la API rechazó el token de acceso. Verifica la conexión e intenta iniciar sesión de nuevo.";
+
+const hasSessionLoopError = computed(
+  () => !loopDismissed.value && route.query.error === "session-loop",
+);
 
 const safeReturnUrl = computed(() => {
   const localUrl = sanitizeReturnUrl(route.query.returnUrl);
@@ -24,7 +33,12 @@ const safeReturnUrl = computed(() => {
   return authEntryPaths.has(pathname) ? ADMIN_RETURN_URL : localUrl;
 });
 
-const errorMessage = computed(() => authStore.error ?? redirectError.value);
+const errorMessage = computed(
+  () =>
+    authStore.error ??
+    redirectError.value ??
+    (hasSessionLoopError.value ? SESSION_LOOP_ERROR : null),
+);
 const statusMessage = computed(() => {
   if (authStore.loading) {
     return redirectStarted.value ? "Redirigiendo a IdentityServer…" : "Comprobando tu sesión…";
@@ -54,18 +68,21 @@ function redirectAuthenticatedSession(): void {
 }
 
 function retrySignin(): void {
+  resetAutoReauthGuard();
+  loopDismissed.value = true;
   redirectStarted.value = false;
   void startSignin();
 }
 
 watch(
-  () => [authStore.loading, authStore.authenticated] as const,
-  ([loading, authenticated]) => {
+  () => [authStore.loading, authStore.authenticated, hasSessionLoopError.value] as const,
+  ([loading, authenticated, sessionLoop]) => {
     if (loading) return;
     if (authenticated) {
       redirectAuthenticatedSession();
       return;
     }
+    if (sessionLoop) return;
 
     void startSignin();
   },

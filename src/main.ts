@@ -6,6 +6,7 @@ import { createPinia } from "pinia";
 import App from "./App.vue";
 import router from "./router";
 import { bootstrapApplication } from "./bootstrap";
+import { recordAutoReauthAttempt } from "./auth/authLoopGuard";
 import { shouldNavigateToForbidden } from "./services/http/forbiddenNavigation";
 import { subscribeHttpAuthSignal } from "./services/http/httpAuthSignal";
 import { useAuthStore } from "./stores/authStore";
@@ -23,11 +24,15 @@ const unsubscribeHttpAuth = subscribeHttpAuthSignal(async (signal) => {
   }
 
   const returnUrl = router.currentRoute.value.fullPath;
+  const allowAutoReauth = recordAutoReauthAttempt();
   try {
     await authStore.cleanup();
   } finally {
     if (router.currentRoute.value.name !== "login") {
-      await router.replace({ name: "login", query: { returnUrl } });
+      await router.replace({
+        name: "login",
+        query: allowAutoReauth ? { returnUrl } : { returnUrl, error: "session-loop" },
+      });
     }
   }
 });
