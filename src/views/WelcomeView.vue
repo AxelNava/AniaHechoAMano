@@ -90,7 +90,7 @@ onMounted(() => {
   <div class="grid min-h-screen grid-rows-[auto_1fr_auto] overflow-x-clip bg-background text-foreground">
     <AppHeader />
 
-    <main>
+    <main id="main-content">
       <section
         class="bg-primary px-4 py-16 text-center sm:px-6 sm:py-20 lg:py-24"
         aria-labelledby="welcome-title"

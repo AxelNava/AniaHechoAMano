@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import { useDarkMode } from "@/composables/useDarkMode";
 
+withDefaults(
+  defineProps<{
+    showLabel?: boolean;
+  }>(),
+  {
+    showLabel: false,
+  },
+);
+
 const { isDark, toggle } = useDarkMode();
 </script>
 
 <template>
   <button
+    type="button"
     @click="toggle"
-    class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+    class="inline-flex items-center justify-center gap-2 rounded-full text-brand-ink hover:bg-brand-surface/60 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    :class="showLabel ? 'min-h-11 px-4 text-sm font-medium w-full' : 'h-10 w-10'"
+    :aria-label="isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
     :title="isDark ? 'Modo claro' : 'Modo oscuro'"
   >
     <svg
@@ -21,6 +33,7 @@ const { isDark, toggle } = useDarkMode();
       stroke-width="2"
       stroke-linecap="round"
       stroke-linejoin="round"
+      aria-hidden="true"
     >
       <circle cx="12" cy="12" r="4" />
       <path d="M12 2v2" />
@@ -43,8 +56,10 @@ const { isDark, toggle } = useDarkMode();
       stroke-width="2"
       stroke-linecap="round"
       stroke-linejoin="round"
+      aria-hidden="true"
     >
       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
     </svg>
+    <span v-if="showLabel">{{ isDark ? "Modo claro" : "Modo oscuro" }}</span>
   </button>
 </template>
