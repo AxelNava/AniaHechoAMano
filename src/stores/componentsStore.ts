@@ -7,19 +7,22 @@ export const useComponentsStore = defineStore('components', () => {
   const components = ref<ComponenteDto[]>([])
   const isLoading = ref(false)
   const isFetched = ref(false)
+  const error = ref<string | null>(null)
   const api = new ComponentsApi()
 
   async function fetchComponents(force = false) {
     if (isFetched.value && !force) return components.value
     
     isLoading.value = true
+    error.value = null
     try {
       const data = await api.getComponentes()
       components.value = data
       isFetched.value = true
       return data
-    } catch (error) {
-      console.error('Error fetching components:', error)
+    } catch (err) {
+      console.error('Error fetching components:', err)
+      error.value = 'No pudimos cargar el catálogo de componentes. Intenta nuevamente.'
       return []
     } finally {
       isLoading.value = false
@@ -41,6 +44,7 @@ export const useComponentsStore = defineStore('components', () => {
     components,
     isLoading,
     isFetched,
+    error,
     fetchComponents,
     addComponent,
     updateComponent

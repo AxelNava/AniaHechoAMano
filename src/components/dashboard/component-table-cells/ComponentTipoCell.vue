@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ComponenteDto } from "@/types/products/ComponenteDto";
+import { formatComponentTipo } from "./componentCellFormatters";
 
 defineProps<{
   row: ComponenteDto;
@@ -8,5 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <span class="text-sm text-text-page2">{{ row.tipo }}</span>
+  <span class="whitespace-nowrap text-sm text-foreground">
+    {{ formatComponentTipo(row.tipo) }}
+  </span>
 </template>

@@ -8,5 +8,5 @@ defineProps<{
 </script>
 
 <template>
-  <span class="text-sm text-text-page2">{{ row.unidad_medida }}</span>
+  <span class="break-words text-sm text-muted-foreground">{{ row.unidad_medida }}</span>
 </template>

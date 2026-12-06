@@ -1,22 +1,20 @@
 <script setup lang="ts">
-import { useRouter } from "vue-router";
 import type { ComponenteDto } from "@/types/products/ComponenteDto";
 
 defineProps<{
   row: ComponenteDto;
   value: unknown;
 }>();
-
-const router = useRouter();
 </script>
 
 <template>
-  <div class="inline-flex flex-wrap justify-end gap-2">
-    <button
-      @click="router.push(`/admin/components/edit/${row.id}`)"
-      class="inline-flex items-center gap-1 rounded-md border border-text-page/30 bg-white px-3 py-1.5 text-xs font-medium text-text-page shadow-sm transition-colors hover:bg-text-page hover:text-white"
+  <div class="inline-flex flex-nowrap items-center justify-end gap-1.5">
+    <router-link
+      :to="`/admin/components/edit/${row.id}`"
+      :aria-label="`Editar ${row.nombre}`"
+      class="inline-flex min-h-9 items-center whitespace-nowrap rounded-md border border-brand-border bg-brand-surface px-3 py-1.5 text-sm font-medium text-brand-ink transition-colors hover:bg-brand-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       Editar
-    </button>
+    </router-link>
   </div>
 </template>
