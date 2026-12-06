@@ -15,16 +15,19 @@ const props = withDefaults(
     rowKey: DataTableRowKey<TRow>;
     emptyMessage?: string;
     tableClass?: string;
+    ariaLabel?: string;
   }>(),
   {
-    emptyMessage: "No hay dato",
+    emptyMessage: "No hay datos disponibles",
     tableClass: "",
-  }
+    ariaLabel: undefined,
+  },
 );
 
 const slots = defineSlots<{
   default?: () => VNode[];
   toolbar?: () => unknown;
+  empty?: () => unknown;
 }>();
 
 const resolveRowKey = (row: TRow): string | number => {
@@ -203,16 +206,17 @@ const sortTooltipFor = (column: DataTableResolvedColumn<TRow>): string => {
   const ascLabel = column.sortAscLabel ?? "menor a mayor";
   const descLabel = column.sortDescLabel ?? "mayor a menor";
   const direction = sortDirectionFor(column);
+  const columnPrefix = column.label ? ` por ${column.label}` : "";
 
   if (direction === "asc") {
-    return `Ordenado de ${ascLabel} (clic para ${descLabel})`;
+    return `Ordenado${columnPrefix} de ${ascLabel} (clic para ${descLabel})`;
   }
 
   if (direction === "desc") {
-    return `Ordenado de ${descLabel} (clic para quitar el orden)`;
+    return `Ordenado${columnPrefix} de ${descLabel} (clic para quitar el orden)`;
   }
 
-  return `Ordenar de ${ascLabel}`;
+  return `Ordenar${columnPrefix} de ${ascLabel}`;
 };
 </script>
 
@@ -223,16 +227,20 @@ const sortTooltipFor = (column: DataTableResolvedColumn<TRow>): string => {
   <div class="overflow-x-auto">
     <div
       v-if="$slots.toolbar"
-      class="flex items-center justify-end gap-2 border-b border-gray-200 bg-gray-50 px-4 py-3"
+      class="flex items-center justify-end gap-2 border-b border-border bg-muted/50 px-4 py-3"
     >
       <slot name="toolbar" />
     </div>
-    <table :class="['min-w-full divide-y divide-gray-200', tableClass]">
-      <thead class="bg-gray-50">
+    <table
+      :aria-label="ariaLabel"
+      :class="['min-w-full divide-y divide-border', tableClass]"
+    >
+      <thead class="bg-muted/50">
         <tr>
           <th
             v-for="column in resolvedColumns"
             :key="column.id"
+            scope="col"
             :aria-sort="
               column.sortable
                 ? sortDirectionFor(column) === 'asc'
@@ -243,7 +251,7 @@ const sortTooltipFor = (column: DataTableResolvedColumn<TRow>): string => {
                 : undefined
             "
             :class="[
-              'px-4 py-3 text-left text-sm font-medium tracking-normal text-gray-600',
+              'whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground',
               column.headerClass,
             ]"
           >
@@ -252,23 +260,26 @@ const sortTooltipFor = (column: DataTableResolvedColumn<TRow>): string => {
               type="button"
               :title="sortTooltipFor(column)"
               :aria-label="sortTooltipFor(column)"
-              class="group inline-flex items-center gap-1 rounded transition-colors hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              :class="[
+                'group -my-1.5 inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded px-1.5 py-1.5 uppercase transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                column.headerClass?.includes('text-right') ? '-mr-1.5' : '-ml-1.5',
+              ]"
               @click="toggleSort(column)"
             >
               <span>{{ column.label }}</span>
               <ArrowUp
                 v-if="sortDirectionFor(column) === 'asc'"
-                class="h-3.5 w-3.5 shrink-0 text-blue-600"
+                class="h-3.5 w-3.5 shrink-0 text-brand-ink"
                 aria-hidden="true"
               />
               <ArrowDown
                 v-else-if="sortDirectionFor(column) === 'desc'"
-                class="h-3.5 w-3.5 shrink-0 text-blue-600"
+                class="h-3.5 w-3.5 shrink-0 text-brand-ink"
                 aria-hidden="true"
               />
               <ArrowUpDown
                 v-else
-                class="h-3.5 w-3.5 shrink-0 text-gray-400 group-hover:text-gray-600"
+                class="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 group-hover:text-foreground"
                 aria-hidden="true"
               />
             </button>
@@ -276,22 +287,24 @@ const sortTooltipFor = (column: DataTableResolvedColumn<TRow>): string => {
           </th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-gray-100 bg-white">
+      <tbody class="divide-y divide-border/70 bg-card">
         <tr v-if="!hasRows">
-          <td :colspan="resolvedColumns.length" class="px-4 py-8 text-center text-sm text-gray-500">
-            {{ emptyMessage }}
+          <td :colspan="resolvedColumns.length" class="px-4 py-10 text-center text-sm text-muted-foreground">
+            <slot name="empty">
+              {{ emptyMessage }}
+            </slot>
           </td>
         </tr>
         <tr
           v-for="row in rows"
           v-else
           :key="resolveRowKey(row)"
-          class="align-middle transition-colors hover:bg-gray-50"
+          class="align-middle transition-colors hover:bg-muted/40"
         >
           <td
             v-for="column in resolvedColumns"
             :key="`${resolveRowKey(row)}-${column.id}`"
-            :class="['px-4 py-4 text-sm text-gray-700', column.cellClass]"
+            :class="['px-4 py-3.5 text-sm text-foreground', column.cellClass]"
           >
             <component
               :is="column.cellComponent"

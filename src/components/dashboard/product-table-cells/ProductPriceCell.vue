@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ProductDto } from "@/types/products/ProductDto";
+import { formatProductPrice } from "./productCellFormatters";
 
 defineProps<{
   row: ProductDto;
@@ -8,5 +9,7 @@ defineProps<{
 </script>
 
 <template>
-  <span class="text-sm font-medium text-green-600">${{ row.precio_base }}</span>
+  <span class="whitespace-nowrap text-sm font-semibold tabular-nums text-foreground">
+    {{ formatProductPrice(row.precio_base) }}
+  </span>
 </template>
