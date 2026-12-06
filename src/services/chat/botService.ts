@@ -51,6 +51,17 @@ export interface ConversacionActivaBot {
   mensajes: MensajeHistorialBot[];
 }
 
+export interface ConversacionClienteResumen {
+  id: string;
+  estado: EstadoConversacionBot;
+  titulo: string;
+  iniciado_en: string;
+  cerrado_en: string | null;
+  ultimo_mensaje: string | null;
+  ultimo_mensaje_en: string | null;
+  total_mensajes: number;
+}
+
 export interface ConversacionAdminResumen {
   id: string;
   cliente_id: number;
@@ -85,6 +96,32 @@ export function enviarMensajeBot(
 export function obtenerConversacionActiva(): Promise<ConversacionActivaBot> {
   return request<ConversacionActivaBot>("/bot/conversacion-activa", {
     method: "GET",
+    auth: "required",
+  });
+}
+
+export function listarConversacionesCliente(): Promise<ConversacionClienteResumen[]> {
+  return request<ConversacionClienteResumen[]>("/bot/conversaciones", {
+    method: "GET",
+    auth: "required",
+  });
+}
+
+export function obtenerConversacionCliente(
+  conversacionId: string,
+): Promise<ConversacionActivaBot> {
+  return request<ConversacionActivaBot>(
+    `/bot/conversaciones/${encodeURIComponent(conversacionId)}`,
+    {
+      method: "GET",
+      auth: "required",
+    },
+  );
+}
+
+export function iniciarNuevaConversacion(): Promise<ConversacionActivaBot> {
+  return request<ConversacionActivaBot>("/bot/conversaciones/nueva", {
+    method: "POST",
     auth: "required",
   });
 }

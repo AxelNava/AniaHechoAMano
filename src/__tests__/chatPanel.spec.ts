@@ -3,16 +3,25 @@ import { flushPromises, mount } from "@vue/test-utils";
 import ChatPanel from "@/components/chat/ChatPanel.vue";
 import {
   enviarMensajeBot,
+  iniciarNuevaConversacion,
+  listarConversacionesCliente,
   obtenerConversacionActiva,
+  obtenerConversacionCliente,
 } from "@/services/chat/botService";
 
 vi.mock("@/services/chat/botService", () => ({
   enviarMensajeBot: vi.fn(),
+  iniciarNuevaConversacion: vi.fn(),
+  listarConversacionesCliente: vi.fn(),
   obtenerConversacionActiva: vi.fn(),
+  obtenerConversacionCliente: vi.fn(),
 }));
 
 const enviarMock = vi.mocked(enviarMensajeBot);
+const nuevaMock = vi.mocked(iniciarNuevaConversacion);
+const listarMock = vi.mocked(listarConversacionesCliente);
 const historialMock = vi.mocked(obtenerConversacionActiva);
+const detalleMock = vi.mocked(obtenerConversacionCliente);
 
 async function seleccionarImagen(wrapper: ReturnType<typeof mount>, archivo: File): Promise<void> {
   const input = wrapper.get<HTMLInputElement>('[data-test="chat-imagen-input"]');
@@ -29,6 +38,12 @@ describe("ChatPanel (T18)", () => {
     historialMock.mockResolvedValue({
       conversacion_id: null,
       estado: null,
+      mensajes: [],
+    });
+    listarMock.mockResolvedValue([]);
+    nuevaMock.mockResolvedValue({
+      conversacion_id: "conv-nueva",
+      estado: "ACTIVA",
       mensajes: [],
     });
   });
@@ -117,5 +132,78 @@ describe("ChatPanel (T18)", () => {
 
     await wrapper.get('[data-test="chat-iniciar-sesion"]').trigger("click");
     expect(wrapper.emitted("iniciarSesion")).toHaveLength(1);
+  });
+
+  it("permite ver el historial por pedido, cambiar de conversación e iniciar un nuevo pedido limpio", async () => {
+    historialMock.mockResolvedValueOnce({
+      conversacion_id: "conv-actual",
+      estado: "ACTIVA",
+      mensajes: [
+        {
+          id: 1,
+          rol: "CLIENTE",
+          texto: "Consulta actual de piñata",
+          derivo_a_asesor: false,
+          creado_en: "2026-12-05T18:00:00Z",
+        },
+      ],
+    });
+    listarMock.mockResolvedValue([
+      {
+        id: "conv-actual",
+        estado: "ACTIVA",
+        titulo: "Consulta actual de piñata",
+        iniciado_en: "2026-12-05T18:00:00Z",
+        cerrado_en: null,
+        ultimo_mensaje: "Consulta actual de piñata",
+        ultimo_mensaje_en: "2026-12-05T18:00:00Z",
+        total_mensajes: 1,
+      },
+      {
+        id: "conv-anterior",
+        estado: "CERRADA",
+        titulo: "Pedido anterior de desayuno",
+        iniciado_en: "2026-12-04T12:00:00Z",
+        cerrado_en: "2026-12-04T13:00:00Z",
+        ultimo_mensaje: "Gracias por tu consulta",
+        ultimo_mensaje_en: "2026-12-04T12:05:00Z",
+        total_mensajes: 2,
+      },
+    ]);
+    detalleMock.mockResolvedValueOnce({
+      conversacion_id: "conv-anterior",
+      estado: "CERRADA",
+      mensajes: [
+        {
+          id: 10,
+          rol: "CLIENTE",
+          texto: "Pedido anterior de desayuno",
+          derivo_a_asesor: false,
+          creado_en: "2026-12-04T12:00:00Z",
+        },
+      ],
+    });
+
+    const wrapper = mount(ChatPanel, { props: { id: "panel-test" } });
+    await flushPromises();
+
+    // Abrir historial y cambiar a la conversación anterior
+    await wrapper.get('[data-test="chat-historial-toggle"]').trigger("click");
+    await flushPromises();
+
+    const items = wrapper.findAll('[data-test="chat-historial-item"]');
+    expect(items).toHaveLength(2);
+    await items[1].trigger("click");
+    await flushPromises();
+
+    expect(detalleMock).toHaveBeenCalledWith("conv-anterior");
+    expect(wrapper.text()).toContain("Pedido anterior de desayuno");
+
+    // Iniciar nuevo pedido limpio
+    await wrapper.get('[data-test="chat-nuevo-pedido"]').trigger("click");
+    await flushPromises();
+
+    expect(nuevaMock).toHaveBeenCalledTimes(1);
+    expect(wrapper.text()).not.toContain("Pedido anterior de desayuno");
   });
 });

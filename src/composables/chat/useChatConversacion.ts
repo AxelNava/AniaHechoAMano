@@ -2,7 +2,11 @@ import { readonly, ref, shallowRef } from "vue";
 import { ApiError } from "@/services/http/apiClient";
 import {
   enviarMensajeBot,
+  iniciarNuevaConversacion,
+  listarConversacionesCliente,
   obtenerConversacionActiva,
+  obtenerConversacionCliente,
+  type ConversacionClienteResumen,
   type EstadoConversacionBot,
   type RangoPrecioDisponible,
   type RolMensajeBot,
@@ -37,14 +41,28 @@ function mensajeErrorAmigable(err: unknown): string {
 
 export function useChatConversacion() {
   const mensajes = ref<MensajeChatUi[]>([]);
+  const conversaciones = ref<ConversacionClienteResumen[]>([]);
   const conversacionId = shallowRef<string | null>(null);
   const estado = shallowRef<EstadoConversacionBot | null>(null);
   const enviando = shallowRef(false);
+  const cargandoHistorial = shallowRef(false);
   const error = shallowRef("");
 
-  async function cargarHistorial(): Promise<void> {
+  async function cargarListaConversaciones(): Promise<void> {
     try {
-      const activa = await obtenerConversacionActiva();
+      conversaciones.value = await listarConversacionesCliente();
+    } catch {
+      // No bloquear el chat si el listado falla temporalmente.
+    }
+  }
+
+  async function cargarHistorial(): Promise<void> {
+    cargandoHistorial.value = true;
+    try {
+      const [activa] = await Promise.all([
+        obtenerConversacionActiva(),
+        cargarListaConversaciones(),
+      ]);
       conversacionId.value = activa.conversacion_id;
       estado.value = activa.estado;
       mensajes.value = activa.mensajes.map((m) => ({
@@ -55,6 +73,48 @@ export function useChatConversacion() {
       }));
     } catch {
       // Si el backend no responde al abrir el panel, no bloqueamos el estado vacío.
+    } finally {
+      cargandoHistorial.value = false;
+    }
+  }
+
+  async function seleccionarConversacion(id: string): Promise<void> {
+    if (!id || cargandoHistorial.value) return;
+    error.value = "";
+    cargandoHistorial.value = true;
+    try {
+      const detalle = await obtenerConversacionCliente(id);
+      conversacionId.value = detalle.conversacion_id;
+      estado.value = detalle.estado;
+      mensajes.value = detalle.mensajes.map((m) => ({
+        id: `hist-${m.id}`,
+        rol: m.rol,
+        texto: m.texto,
+        derivarAAsesor: m.derivo_a_asesor,
+      }));
+    } catch (err) {
+      error.value = mensajeErrorAmigable(err);
+    } finally {
+      cargandoHistorial.value = false;
+    }
+  }
+
+  async function iniciarNuevoPedido(): Promise<boolean> {
+    if (enviando.value || cargandoHistorial.value) return false;
+    error.value = "";
+    cargandoHistorial.value = true;
+    try {
+      const nueva = await iniciarNuevaConversacion();
+      conversacionId.value = nueva.conversacion_id;
+      estado.value = nueva.estado;
+      mensajes.value = [];
+      void cargarListaConversaciones();
+      return true;
+    } catch (err) {
+      error.value = mensajeErrorAmigable(err);
+      return false;
+    } finally {
+      cargandoHistorial.value = false;
     }
   }
 
@@ -101,6 +161,7 @@ export function useChatConversacion() {
           derivarAAsesor: respuesta.derivar_a_asesor,
         },
       ];
+      void cargarListaConversaciones();
       return true;
     } catch (err) {
       error.value = mensajeErrorAmigable(err);
@@ -112,11 +173,16 @@ export function useChatConversacion() {
 
   return {
     mensajes: readonly(mensajes),
+    conversaciones: readonly(conversaciones),
     conversacionId: readonly(conversacionId),
     estado: readonly(estado),
     enviando: readonly(enviando),
+    cargandoHistorial: readonly(cargandoHistorial),
     error: readonly(error),
     cargarHistorial,
+    cargarListaConversaciones,
+    seleccionarConversacion,
+    iniciarNuevoPedido,
     enviar,
   };
 }
