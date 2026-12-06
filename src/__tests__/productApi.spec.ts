@@ -18,8 +18,8 @@ describe("product API URL resolution", () => {
     expect(resolveProductBinaryUrl("/productos/1/imagenes/2/binario")).toBe(
       "https://api.example.test/api/productos/1/imagenes/2/binario",
     );
-    expect(getProductImageBinaryUrl(2)).toBe(
-      "https://api.example.test/api/productos/imagenes/2/binary",
+    expect(getProductImageBinaryUrl(1, 2)).toBe(
+      "https://api.example.test/api/productos/1/imagenes/2/binario",
     );
   });
 

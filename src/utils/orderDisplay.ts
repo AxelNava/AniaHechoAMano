@@ -107,15 +107,17 @@ export const getPedidoImagenUrl = (pedido: PedidoHistorialListItemDto): string =
   if (pedido.imagen_referencia_url) {
     return resolveProductImageUrl(pedido.imagen_referencia_url);
   }
-  if (pedido.imagen_producto_id !== null) {
-    return getProductImageBinaryUrl(pedido.imagen_producto_id);
+  if (pedido.producto_id !== null && pedido.imagen_producto_id !== null) {
+    return getProductImageBinaryUrl(pedido.producto_id, pedido.imagen_producto_id);
   }
   return "";
 };
 
 /** True cuando la imagen mostrada es la portada del producto, no una foto del pedido. */
 export const getPedidoEsTemplate = (pedido: PedidoHistorialListItemDto): boolean =>
-  !pedido.imagen_referencia_url && pedido.imagen_producto_id !== null;
+  !pedido.imagen_referencia_url &&
+  pedido.producto_id !== null &&
+  pedido.imagen_producto_id !== null;
 
 /** Clave de mes "YYYY-MM" para agrupar. */
 export const getMonthKey = (fecha: string): string => {

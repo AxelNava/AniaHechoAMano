@@ -30,8 +30,10 @@ export const resolveProductBinaryUrl = (binarioUrl: string) => {
   return `${API_BASE_URL}${binarioUrl.startsWith("/") ? "" : "/"}${binarioUrl}`;
 };
 
-export const getProductImageBinaryUrl = (imageId: number | string) =>
-  `${API_BASE_URL}/productos/imagenes/${imageId}/binary`;
+export const getProductImageBinaryUrl = (
+  productId: number | string,
+  imageId: number | string,
+) => `${API_BASE_URL}/productos/${productId}/imagenes/${imageId}/binario`;
 
 const toQueryString = (query: Record<string, unknown>) => {
   const params = new URLSearchParams();

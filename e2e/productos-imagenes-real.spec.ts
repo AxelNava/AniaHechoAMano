@@ -128,4 +128,95 @@ test.describe("Integración real — productos con imágenes (crear y editar)", 
       `Foto agregada: ${nombreArchivo(fotoReemplazo)}`,
     );
   });
+
+  test("EDITAR: carga miniaturas existentes desde /binario y verifica que rendericen", async ({
+    page,
+    request,
+  }) => {
+    const inicial = await asegurarProductoEditableConFoto(request, CATEGORIA_PINATAS);
+    const fotosIniciales = inicial.imagenes?.length ?? 0;
+    expect(fotosIniciales).toBeGreaterThan(0);
+
+    const legacyBinaryRequests: string[] = [];
+    const binarioRequests: string[] = [];
+    const binarioResponses: Array<{ url: string; status: number; contentType: string }> = [];
+    const binarioFailed: Array<{ url: string; errorText: string }> = [];
+
+    page.on("request", (req) => {
+      if (/\/api\/productos\/imagenes\/\d+\/binary\b/.test(req.url())) {
+        legacyBinaryRequests.push(req.url());
+      }
+      if (/\/api\/productos\/\d+\/imagenes\/\d+\/binario\b/.test(req.url())) {
+        binarioRequests.push(req.url());
+      }
+    });
+    page.on("response", (res) => {
+      if (/\/api\/productos\/\d+\/imagenes\/\d+\/binario\b/.test(res.url())) {
+        binarioResponses.push({
+          url: res.url(),
+          status: res.status(),
+          contentType: res.headers()["content-type"] ?? "",
+        });
+      }
+    });
+    page.on("requestfailed", (req) => {
+      if (/\/api\/productos\/\d+\/imagenes\/\d+\/binario\b/.test(req.url())) {
+        binarioFailed.push({
+          url: req.url(),
+          errorText: req.failure()?.errorText ?? "unknown",
+        });
+      }
+    });
+
+    await page.goto(`/admin/products/edit/${inicial.id}`);
+    await expect(page.getByRole("heading", { name: "Editar Producto" })).toBeVisible();
+    await expect.poll(() => contarFotos(page)).toBe(fotosIniciales);
+
+    const previewImages = page.locator("aside article img");
+    await expect(previewImages).toHaveCount(fotosIniciales);
+
+    // Wait for all <img> elements to settle (either loaded or errored).
+    await expect
+      .poll(async () =>
+        previewImages.evaluateAll((imgs) =>
+          imgs.every((img) => (img as HTMLImageElement).complete),
+        ),
+      )
+      .toBe(true);
+
+    // 1) Never hit the non-existent legacy `/api/productos/imagenes/:id/binary` route.
+    expect(legacyBinaryRequests).toEqual([]);
+
+    // 2) Frontend must request `/api/productos/:id/imagenes/:imgId/binario` for every image,
+    //    and backend storage must serve all of them as 200 image/* (no 404 / ERR_BLOCKED_BY_ORB).
+    expect(binarioRequests.length).toBeGreaterThanOrEqual(fotosIniciales);
+    expect(
+      binarioFailed,
+      `Backend storage failed to serve /binario images (e.g. 404 -> ERR_BLOCKED_BY_ORB)`,
+    ).toEqual([]);
+    expect(binarioResponses.length).toBeGreaterThanOrEqual(fotosIniciales);
+    for (const res of binarioResponses) {
+      expect(res.status, `Backend storage returned ${res.status} for ${res.url}`).toBe(200);
+      expect(res.contentType, `Expected image/* content-type for ${res.url}`).toMatch(/^image\//);
+    }
+
+    // 3) Every preview <img> must remain on `/binario` and decode a real image (`naturalWidth > 0`).
+    const imageStates = await previewImages.evaluateAll((imgs) =>
+      imgs.map((el) => {
+        const img = el as HTMLImageElement;
+        return {
+          src: img.currentSrc || img.src,
+          complete: img.complete,
+          naturalWidth: img.naturalWidth,
+        };
+      }),
+    );
+
+    const expectedPattern = new RegExp(`/api/productos/${inicial.id}/imagenes/\\d+/binario$`);
+    for (const state of imageStates) {
+      expect(state.src).toMatch(expectedPattern);
+      expect(state.complete).toBe(true);
+      expect(state.naturalWidth, `Image failed to load from backend storage: ${state.src}`).toBeGreaterThan(0);
+    }
+  });
 });

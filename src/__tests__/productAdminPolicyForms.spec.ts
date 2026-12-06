@@ -63,7 +63,9 @@ vi.mock("@/services/products/productApi", () => ({
     updateProductWithImages = updateProductWithImages;
     getProductById = getProductById;
   },
-  getProductImageBinaryUrl: (id: number) => `/api/productos/imagenes/${id}/binary`,
+  getProductImageBinaryUrl: (productId: number, imageId: number) =>
+    `/api/productos/${productId}/imagenes/${imageId}/binario`,
+  resolveProductBinaryUrl: (url: string) => `/api${url}`,
   resolveProductImageUrl: (url: string) => url,
 }));
 

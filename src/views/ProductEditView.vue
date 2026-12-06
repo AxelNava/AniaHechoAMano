@@ -6,6 +6,7 @@ import { CategoriesApi } from "@/services/categories/categoriesApi";
 import {
   getProductImageBinaryUrl,
   ProductApi,
+  resolveProductBinaryUrl,
   resolveProductImageUrl,
 } from "@/services/products/productApi";
 import ProductImagesManager from "@/components/dashboard/products/ProductImagesManager.vue";
@@ -60,9 +61,11 @@ const syncProductFromData = (data: ProductDto) => {
       .sort((first, second) => first.orden - second.orden)
       .map((image) => ({
         id: image.id ? String(image.id) : image.url,
-        previewUrl: image.id
-          ? getProductImageBinaryUrl(image.id)
-          : resolveProductImageUrl(image.url),
+        previewUrl: image.binario_url
+          ? resolveProductBinaryUrl(image.binario_url)
+          : image.id
+            ? getProductImageBinaryUrl(data.id, image.id)
+            : resolveProductImageUrl(image.url),
         existingUrl: image.url,
         alt: image.alt,
         orden: image.orden,
