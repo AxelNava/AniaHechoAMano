@@ -98,6 +98,11 @@ const router = createRouter({
           name: "admin-conversaciones",
           component: () => import("@/views/ConversacionesAdminView.vue"),
         },
+        {
+          path: "catalogador",
+          name: "admin-catalogador",
+          component: () => import("@/views/AdminCatalogadorView.vue"),
+        },
       ],
     },
     {

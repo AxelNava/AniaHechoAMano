@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from "vue-router";
-import { AlertCircle, ChevronLeft, ChevronRight, Plus, RefreshCw, Upload } from "lucide-vue-next";
+import {
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Upload,
+} from "lucide-vue-next";
 import ListProductsFilter, {
   type ProductFilters,
 } from "@/components/dashboard/list-products-filter.vue";
@@ -336,6 +344,14 @@ onMounted(async () => {
           />
           <span>{{ refreshing ? "Actualizando..." : "Actualizar" }}</span>
         </button>
+
+        <router-link
+          to="/admin/catalogador"
+          class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-brand-border bg-brand-surface/50 px-3.5 py-2 text-sm font-medium text-brand-ink transition-colors hover:bg-brand-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:flex-none"
+        >
+          <Sparkles class="h-4 w-4" aria-hidden="true" />
+          <span>Catalogar con IA</span>
+        </router-link>
 
         <router-link
           to="/admin/products/import"

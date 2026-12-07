@@ -26,6 +26,7 @@ const menuItems = [
   { name: "Historial de Pedidos", href: "/admin/orders" },
   { name: "Agenda", href: "/admin/agenda" },
   { name: "Conversaciones", href: "/admin/conversaciones" },
+  { name: "Catalogador IA", href: "/admin/catalogador" },
 ];
 
 const mobileMenuItems = [...menuItems, { name: "Perfil", href: "/settings/profile" }];
