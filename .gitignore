@@ -49,3 +49,7 @@ __screenshots__/
 /playwright/.auth/
 /e2e/credentials.json
 /e2e/identityserver-admin.json
+
+# Impeccable local artifacts (keep .impeccable/design.json tracked)
+/.impeccable/critique/
+/.impeccable/live/
