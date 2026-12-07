@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from "vue-router";
 import BrandLogo from "@/components/BrandLogo.vue";
 import DarkModeToggle from "@/components/DarkModeToggle.vue";
 import { ADMIN_ROLES, useAuthStore } from "@/stores/authStore";
+import { catalogConfig } from "@/config/catalog";
 
 const route = useRoute();
 const mobileMenuOpen = ref(false);
@@ -16,15 +17,13 @@ const accountMenuWrapperRef = ref<HTMLDivElement | null>(null);
 const accountMenuRef = ref<HTMLDivElement | null>(null);
 const authStore = useAuthStore();
 
-const leftCategories = [
-  { name: "Sublimación", href: "/categoria/sublimacion" },
-  { name: "Adornos de fiesta", href: "/categoria/adornos-de-fiesta" },
-];
+const catalogNavLinks = Object.values(catalogConfig).map((category) => ({
+  name: category.titulo,
+  href: `/categoria/${category.slug}`,
+}));
 
-const rightCategories = [
-  { name: "Papelería creativa", href: "/categoria/papeleria-creativa" },
-  { name: "Postres", href: "/categoria/postres" },
-];
+const leftCategories = catalogNavLinks.slice(0, 2);
+const rightCategories = catalogNavLinks.slice(2);
 
 const mobileCatalogLinks = [
   { name: "Inicio", href: "/" },
@@ -587,7 +586,7 @@ onUnmounted(() => {
               "
               @click="closeMobileMenu()"
             >
-              Hacer un pedido
+              Solicitar cotización
             </RouterLink>
 
             <p

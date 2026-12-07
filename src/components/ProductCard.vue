@@ -9,65 +9,62 @@ const props = defineProps<{
   classNameImg?: string
   urlTarget?: string
   imageSrc?: string
+  ariaLabel?: string
 }>()
 
 const tagsArray = computed(() => Object.values(props.tags))
 </script>
 
 <template>
-  <div
-    class="rounded-2xl overflow-hidden relative shadow-[0_0_30px_20px_rgb(0_0_0/_0.1),0_0px_10px_-6px_rgb(0_0_0/_0.1)] grid grid-rows-[auto_auto] md:grid-rows-subgrid hover:shadow-primary hover:cursor-pointer hover:[&>div>span]:-translate-y-10 hover:[&>div>span]:underline hover:[&>div>span]:opacity-100 hover:[&>div>img]:blur-[1px] hover:[&_h3>a]:underline transition-[color,box-shadow,background-color] duration-300"
+  <article
+    class="group relative grid grid-rows-[auto_1fr] overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-brand-border hover:shadow-lg focus-within:ring-2 focus-within:ring-ring/50"
     :class="className"
   >
-    <div class="overflow-hidden relative aspect-video rounded-t-2xl">
+    <div class="relative aspect-video overflow-hidden bg-brand-surface">
       <img
         :src="imageSrc"
         alt=""
-        class="bg-purple-300 ease-in-out transition-[filter] duration-200 w-full h-full object-cover"
+        class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         :class="classNameImg"
       />
-      <span
-        class="opacity-0 absolute transition-all top-1/2 inset-x-2/8 text-center bg-text-page text-white rounded-2xl p-2"
-        :aria-describedby="'my-id-' + title"
-      >
-        Ver detalles ->
-      </span>
     </div>
-    <div class="px-8 h-min container pb-4">
-      <h3
-        class="text-xl md:text-[1.3rem] font-inter-var text-text-page font-[600]"
-        :id="'my-id-' + title"
-      >
+    <div class="flex flex-col px-6 py-5">
+      <h3 class="font-inter-var text-xl font-semibold text-brand-ink">
         <RouterLink
           v-if="urlTarget"
           :to="urlTarget"
-          class="after:absolute after:inset-0 after:content-[''] after:z-10"
+          :aria-label="ariaLabel"
+          class="rounded-sm after:absolute after:inset-0 after:z-10 after:content-[''] group-hover:underline focus-visible:outline-none"
         >
           {{ title }}
         </RouterLink>
         <a
           v-else
           href="#"
-          class="after:absolute after:inset-0 after:content-[''] after:z-10"
+          :aria-label="ariaLabel"
+          class="rounded-sm after:absolute after:inset-0 after:z-10 after:content-[''] group-hover:underline focus-visible:outline-none"
         >
           {{ title }}
         </a>
       </h3>
-      <span class="hidden font-inter-var text-text-page font-[600] max-md:inline text-sm leading-10">
-        Ver detalles ->
-      </span>
-      <p class="text-text-page2 my-4 text-base font-inter-var">
+      <p class="my-3 flex-1 font-inter-var text-sm leading-6 text-muted-foreground">
         <slot />
       </p>
-      <div class="flex flex-wrap flex-row gap-2">
+      <div v-if="tagsArray.length > 0" class="flex flex-wrap gap-2">
         <span
           v-for="(tag, index) in tagsArray"
           :key="index"
-          class="bg-primary text-xs font-[600] bold text-text-page font-inter-var rounded-2xl p-2 px-6"
+          class="rounded-full bg-brand-surface px-3.5 py-1 font-inter-var text-xs font-semibold text-brand-ink"
         >
           {{ tag }}
         </span>
       </div>
+      <span
+        aria-hidden="true"
+        class="mt-4 inline-flex items-center gap-1 font-sans text-sm font-medium text-brand-ink transition-transform duration-200 group-hover:translate-x-0.5"
+      >
+        Ver detalles →
+      </span>
     </div>
-  </div>
+  </article>
 </template>

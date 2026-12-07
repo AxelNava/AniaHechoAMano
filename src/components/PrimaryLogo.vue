@@ -39,7 +39,7 @@ function animateCharacter(paths: (SVGPathElement | undefined)[]) {
       path.style.strokeDashoffset = '0'
 
       setTimeout(() => {
-        path.style.fill = 'var(--color-text-page, #701548)'
+        path.style.fill = 'var(--brand-ink, #701548)'
         path.style.stroke = 'transparent'
       }, 400)
     }
@@ -54,7 +54,7 @@ function animateBrushStroke(paths: (SVGPathElement | undefined)[]) {
       path.style.strokeDashoffset = '0'
 
       setTimeout(() => {
-        path.style.fill = 'var(--color-text-page, #701548)'
+        path.style.fill = 'var(--brand-ink, #701548)'
         path.style.stroke = 'transparent'
       }, 800)
     }
@@ -109,7 +109,10 @@ onMounted(() => {
   const logo = logoRef.value
   if (!logo) return
 
-  const shouldAnimate = appStore.animationFlag && appStore.isFirstVisit
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const shouldAnimate = appStore.animationFlag && appStore.isFirstVisit && !prefersReducedMotion
 
   if (!shouldAnimate) {
     logo.style.opacity = '1'
@@ -129,7 +132,7 @@ onMounted(() => {
     const length = path.getTotalLength()
     path.style.strokeDasharray = `${length}`
     path.style.strokeDashoffset = `${length}`
-    path.style.stroke = 'var(--color-text-page, #701548)'
+    path.style.stroke = 'var(--brand-ink, #701548)'
     path.style.strokeWidth = '2'
     path.style.fill = 'transparent'
   })
@@ -143,9 +146,8 @@ onMounted(() => {
 
 <template>
   <div
-    class="grid justify-items-start"
-    :class="{ 'flex justify-center': isMainTitle }"
-    :id="isMainTitle ? 'title-complete' : ''"
+    :class="isMainTitle ? 'flex justify-center' : 'grid justify-items-start'"
+    :id="isMainTitle ? 'title-complete' : undefined"
   >
     <svg
       ref="logoRef"
@@ -229,20 +231,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-:root {
-  --primary-color: var(--color-text-page, #701548);
-  --secondary-color: var(--color-secondary, #d4b5d4);
-  --background-color: var(--color-primary, #e8d5e8);
-  --text-dark: #2d1b2d;
-  --text-light: #6b4c6b;
-  --white: #ffffff;
-  --shadow: 0 4px 20px rgba(112, 21, 72, 0.1);
-  --shadow-hover: 0 8px 30px rgba(112, 21, 72, 0.2);
-  --border-radius: 16px;
-  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-
 @media (max-width: 768px) {
   .animated-logo {
     max-height: 200px;

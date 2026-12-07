@@ -101,7 +101,7 @@ describe("LandingNavbar authentication, order CTA, and account menu", () => {
     await openMobileMenu(wrapper);
 
     expect(wrapper.findAll('a[href="/pedido"]')).toHaveLength(2);
-    expect(wrapper.get("#mobile-nav-menu").text()).toContain("Hacer un pedido");
+    expect(wrapper.get("#mobile-nav-menu").text()).toContain("Solicitar cotización");
     expect(wrapper.findAll('a[href="/login"]')).toHaveLength(2);
     expect(wrapper.findAll('a[href="/register"]')).toHaveLength(0);
     expect(wrapper.get("#mobile-nav-menu").text()).toContain("Modo oscuro");

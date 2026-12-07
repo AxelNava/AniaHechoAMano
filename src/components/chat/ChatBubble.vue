@@ -106,7 +106,7 @@ watch(
       ref="asa"
       type="button"
       data-test="chat-burbuja-boton"
-      class="flex h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full bg-pink-600 text-white shadow-lg shadow-pink-600/30 transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 active:cursor-grabbing active:scale-95 dark:bg-pink-500"
+      class="flex h-14 w-14 cursor-grab touch-none items-center justify-center rounded-full bg-brand-cta text-brand-cta-foreground shadow-lg shadow-brand-cta/25 transition-[background-color,transform] hover:scale-105 hover:bg-brand-cta-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:cursor-grabbing active:scale-95"
       :aria-expanded="abierto"
       :aria-controls="ID_PANEL"
       :aria-label="abierto ? 'Cerrar el asistente' : 'Abrir el asistente'"
@@ -120,10 +120,10 @@ watch(
       type="button"
       data-test="chat-burbuja-ocultar"
       aria-label="Ocultar el asistente"
-      class="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-pink-200 bg-white text-gray-500 shadow transition-colors hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:text-white"
+      class="absolute -right-2.5 -top-2.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-brand-border bg-card text-brand-ink shadow-sm transition-colors after:absolute after:-inset-2 after:content-[''] hover:bg-brand-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       @click="alOcultar"
     >
-      <X class="h-3 w-3" aria-hidden="true" />
+      <X class="h-3.5 w-3.5" aria-hidden="true" />
     </button>
 
     <ChatPanel
@@ -140,10 +140,10 @@ watch(
     v-else-if="mostrarRestaurador"
     type="button"
     data-test="chat-burbuja-restaurar"
-    class="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border border-pink-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-lg transition-colors hover:bg-pink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
+    class="fixed bottom-6 right-6 z-50 flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-brand-border bg-card px-4 py-2 font-sans text-sm font-medium text-brand-ink shadow-lg transition-colors hover:bg-brand-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     @click="mostrar"
   >
-    <MessageCircle class="h-4 w-4 text-pink-600 dark:text-pink-400" aria-hidden="true" />
+    <MessageCircle class="h-4 w-4 text-brand-ink" aria-hidden="true" />
     Mostrar asistente
   </button>
 </template>

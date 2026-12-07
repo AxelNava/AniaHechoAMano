@@ -49,6 +49,7 @@
     --color-warning: var(--warning);
     --color-warning-foreground: var(--warning-foreground);
     --color-warning-border: var(--warning-border);
+    --color-viewer-canvas: var(--viewer-canvas);
 
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
@@ -113,6 +114,7 @@
     --warning: oklch(0.96 0.05 85);
     --warning-foreground: oklch(0.38 0.1 65);
     --warning-border: oklch(0.75 0.13 78 / 0.55);
+    --viewer-canvas: oklch(0.17 0.012 330);
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
     --chart-3: oklch(0.398 0.07 227.392);
@@ -131,6 +133,7 @@
 
 .dark {
     --background: oklch(0.145 0.006 330);
+    --viewer-canvas: oklch(0.12 0.01 330);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0.008 330);
     --card-foreground: oklch(0.985 0 0);
@@ -245,8 +248,8 @@ img {
 }
 
 #ania-logo {
-  stroke: var(--color-text-page);
-  fill: var(--color-text-page);
+  stroke: var(--brand-ink);
+  fill: var(--brand-ink);
 }
 
 @keyframes grow-title {
@@ -266,13 +269,13 @@ img {
     fill-opacity: 0;
   }
   50% {
-    opacity: 60;
+    opacity: 0.6;
   }
   80% {
     fill-opacity: 0;
   }
   100% {
-    opacity: 100;
+    opacity: 1;
     stroke-dashoffset: 0;
     fill-opacity: 1;
   }
