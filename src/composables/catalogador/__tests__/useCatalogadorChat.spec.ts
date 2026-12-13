@@ -241,4 +241,60 @@ describe("useCatalogadorChat", () => {
     expect(resultado?.imagen_registrada).toBe(false);
     expect(chat.advertenciaPortadaPostConfirmacion.value).toContain("no se pudo subir");
   });
+
+  it("mantiene errores de componente ligados a _uid estable al eliminar y no filtra _uid a la API", async () => {
+    const generarSpy = vi
+      .spyOn(catalogadorService, "generarBorrador")
+      .mockResolvedValue(borradorMock);
+
+    const chat = useCatalogadorChat();
+    await chat.enviarTurno({ texto: "Piñata con 2 componentes" });
+
+    const uid0 = chat.borrador.value!.componentes[0]._uid;
+    const uid1 = chat.borrador.value!.componentes[1]._uid;
+    expect(uid0).toBeTruthy();
+    expect(uid1).not.toBe(uid0);
+
+    chat.actualizarComponente(0, "nombre", "   ");
+    chat.actualizarComponente(1, "unidad_medida", "   ");
+    await chat.confirmarCatalogacion();
+
+    expect(chat.erroresCampos.value[`comp.${uid0}.nombre`]).toBeDefined();
+    expect(chat.erroresCampos.value[`comp.${uid1}.unidad_medida`]).toBeDefined();
+
+    chat.eliminarComponente(0);
+    expect(chat.erroresCampos.value[`comp.${uid0}.nombre`]).toBeUndefined();
+    expect(chat.erroresCampos.value[`comp.${uid1}.unidad_medida`]).toBeDefined();
+
+    await chat.enviarTurno({ texto: "Refina unidad" });
+    const enviado = generarSpy.mock.calls[1][0].borrador_actual;
+    expect(enviado?.componentes[0]).not.toHaveProperty("_uid");
+  });
+
+  it("bloquea nuevos turnos tras confirmar hasta reiniciar la sesión", async () => {
+    const generarSpy = vi
+      .spyOn(catalogadorService, "generarBorrador")
+      .mockResolvedValue(borradorMock);
+    vi.spyOn(catalogadorService, "confirmarBorrador").mockResolvedValue({
+      producto_id: 500,
+      producto_nombre: "Piñata estrella dorada",
+      componentes_creados: 1,
+      componentes_reutilizados: 1,
+      total_componentes: 2,
+      imagen_registrada: false,
+    });
+
+    const chat = useCatalogadorChat();
+    await chat.enviarTurno({ texto: "Catalogar piñata" });
+    await chat.confirmarCatalogacion();
+
+    const bloqueado = await chat.enviarTurno({ texto: "Otro cambio" });
+    expect(bloqueado).toBe(false);
+    expect(generarSpy).toHaveBeenCalledTimes(1);
+
+    chat.reiniciarSesion();
+    const trasReinicio = await chat.enviarTurno({ texto: "Nuevo producto" });
+    expect(trasReinicio).toBe(true);
+    expect(generarSpy).toHaveBeenCalledTimes(2);
+  });
 });

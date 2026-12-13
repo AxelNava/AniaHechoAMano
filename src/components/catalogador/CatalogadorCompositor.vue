@@ -31,7 +31,8 @@ const emit = defineEmits<Emits>();
 
 const texto = shallowRef("");
 const archivoImagenActual = shallowRef<File | null>(null);
-const arrastrandoArchivo = shallowRef(false);
+const dragDepth = shallowRef(0);
+const arrastrandoArchivo = computed(() => dragDepth.value > 0);
 const errorArrastre = shallowRef("");
 const anuncioGrabacion = shallowRef("");
 
@@ -149,8 +150,16 @@ async function onPegar(evento: ClipboardEvent): Promise<void> {
   }
 }
 
+function onDragEnter(): void {
+  dragDepth.value += 1;
+}
+
+function onDragLeave(): void {
+  dragDepth.value = Math.max(0, dragDepth.value - 1);
+}
+
 async function onSoltarArchivo(evento: DragEvent): Promise<void> {
-  arrastrandoArchivo.value = false;
+  dragDepth.value = 0;
   errorArrastre.value = "";
   const archivo = evento.dataTransfer?.files?.[0];
   if (!archivo) {
@@ -203,11 +212,13 @@ defineExpose({ aplicarSugerencia });
 
 <template>
   <form
+    data-catalogador-chat-form
     class="shrink-0 border-t border-border bg-card p-3 transition-colors"
     :class="arrastrandoArchivo ? 'bg-brand-surface/40 ring-2 ring-inset ring-brand-ink/40' : ''"
     @submit.prevent="enviarMensaje"
-    @dragover.prevent="arrastrandoArchivo = true"
-    @dragleave.prevent="arrastrandoArchivo = false"
+    @dragenter.prevent="onDragEnter"
+    @dragover.prevent
+    @dragleave.prevent="onDragLeave"
     @drop.prevent="onSoltarArchivo"
   >
     <input

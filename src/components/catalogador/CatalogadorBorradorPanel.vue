@@ -20,14 +20,15 @@ import {
   X,
 } from "lucide-vue-next";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import type { BorradorCatalogacionEditable } from "@/composables/catalogador/useCatalogadorChat";
 import { TIPOS_IMAGEN_PERMITIDOS, useImagenAdjunta } from "@/composables/chat/useImagenAdjunta";
 import {
   TIPOS_COMPONENTE_CATALOGACION,
   TIPOS_TIEMPO_CATALOGACION,
-  type BorradorCatalogacionDto,
   type ComponenteBorradorDto,
   type ProductoBorradorDto,
   type ResumenCosteoBorradorDto,
@@ -42,9 +43,10 @@ import {
 } from "@/utils/catalogadorCosteo";
 
 interface Props {
-  borrador: BorradorCatalogacionDto | null;
+  borrador: BorradorCatalogacionEditable | null;
   resumenCosteo: ResumenCosteoBorradorDto | null;
   categorias: readonly CategoryDto[];
+  enviando: boolean;
   confirmando: boolean;
   errorConfirmacion: string;
   erroresCampos: Readonly<Record<string, string>>;
@@ -78,7 +80,7 @@ interface Emits {
 const props = defineProps<Props>();
 const emit = defineEmits<Emits>();
 
-const detallesAbiertos = ref<Record<number, boolean>>({});
+const detallesAbiertos = ref<Record<string, boolean>>({});
 const inputPortadaRef = useTemplateRef<HTMLInputElement>("inputPortada");
 const panelScrollRef = useTemplateRef<HTMLDivElement>("panelScroll");
 
@@ -149,9 +151,9 @@ watch(
     }
 
     for (const clave of claves) {
-      const match = /^comp\.(\d+)\.unidad_medida$/.exec(clave);
+      const match = /^comp\.([^.]+)\.unidad_medida$/.exec(clave);
       if (match) {
-        detallesAbiertos.value[Number(match[1])] = true;
+        detallesAbiertos.value[match[1]] = true;
       }
     }
 
@@ -164,16 +166,16 @@ watch(
     };
     let targetId = idMapa[primerCampo];
     if (!targetId) {
-      const matchComp = /^comp\.(\d+)\.(nombre|unidad_medida|cantidad|costo_unitario_estimado)$/.exec(
+      const matchComp = /^comp\.([^.]+)\.(nombre|unidad_medida|cantidad|costo_unitario_estimado)$/.exec(
         primerCampo,
       );
       if (matchComp) {
-        const idx = matchComp[1];
+        const uid = matchComp[1];
         const campoMap: Record<string, string> = {
-          nombre: `comp-nombre-${idx}`,
-          unidad_medida: `comp-unidad-${idx}`,
-          cantidad: `comp-cant-${idx}`,
-          costo_unitario_estimado: `comp-costo-${idx}`,
+          nombre: `comp-nombre-${uid}`,
+          unidad_medida: `comp-unidad-${uid}`,
+          cantidad: `comp-cant-${uid}`,
+          costo_unitario_estimado: `comp-costo-${uid}`,
         };
         targetId = campoMap[matchComp[2]];
       }
@@ -186,8 +188,8 @@ watch(
   },
 );
 
-function toggleDetalles(indice: number): void {
-  detallesAbiertos.value[indice] = !detallesAbiertos.value[indice];
+function toggleDetalles(uid: string): void {
+  detallesAbiertos.value[uid] = !detallesAbiertos.value[uid];
 }
 
 function resumenSecundarioComponente(comp: ComponenteBorradorDto): string {
@@ -295,6 +297,7 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
           type="button"
           variant="ghost"
           size="sm"
+          :disabled="enviando || confirmando"
           class="h-7 px-2 text-xs text-brand-ink hover:bg-brand-surface/50"
           @click="emit('deshacerRefinamiento')"
         >
@@ -678,37 +681,35 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
               </p>
             </div>
 
-            <label class="flex cursor-pointer items-center gap-2 text-xs text-foreground">
-              <input
-                type="checkbox"
+            <div class="flex items-center gap-2">
+              <Checkbox
+                id="borrador-permite-modificaciones"
                 :checked="borrador.producto.permite_modificaciones"
-                class="h-4 w-4 rounded border-input accent-brand-ink"
-                @change="
-                  emit(
-                    'actualizarProducto',
-                    'permite_modificaciones',
-                    ($event.target as HTMLInputElement).checked,
-                  )
+                @update:checked="
+                  emit('actualizarProducto', 'permite_modificaciones', Boolean($event))
                 "
               />
-              Permite modificaciones personalizadas
-            </label>
+              <Label
+                for="borrador-permite-modificaciones"
+                class="cursor-pointer text-xs font-normal text-foreground"
+              >
+                Permite modificaciones personalizadas
+              </Label>
+            </div>
 
-            <label class="flex cursor-pointer items-center gap-2 text-xs text-foreground">
-              <input
-                type="checkbox"
+            <div class="flex items-center gap-2">
+              <Checkbox
+                id="borrador-requiere-anticipo"
                 :checked="borrador.producto.requiere_anticipo"
-                class="h-4 w-4 rounded border-input accent-brand-ink"
-                @change="
-                  emit(
-                    'actualizarProducto',
-                    'requiere_anticipo',
-                    ($event.target as HTMLInputElement).checked,
-                  )
-                "
+                @update:checked="emit('actualizarProducto', 'requiere_anticipo', Boolean($event))"
               />
-              Requiere anticipo
-            </label>
+              <Label
+                for="borrador-requiere-anticipo"
+                class="cursor-pointer text-xs font-normal text-foreground"
+              >
+                Requiere anticipo
+              </Label>
+            </div>
           </div>
         </div>
 
@@ -721,6 +722,7 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
               type="button"
               variant="outline"
               size="sm"
+              :disabled="enviando || confirmando"
               @click="emit('agregarComponente')"
             >
               <Plus class="mr-1 h-3.5 w-3.5" />
@@ -731,7 +733,7 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
           <div class="space-y-3">
             <div
               v-for="(comp, indice) in borrador.componentes"
-              :key="`${comp.componente_existente_id ?? 'nuevo'}-${indice}`"
+              :key="comp._uid"
               class="space-y-2.5 rounded-lg border border-border bg-muted/20 p-3"
             >
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -760,107 +762,134 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
                   </span>
                 </div>
 
-                <button
+                <Button
                   type="button"
-                  :disabled="borrador.componentes.length <= 1"
-                  class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                  variant="ghost"
+                  size="icon"
+                  :disabled="borrador.componentes.length <= 1 || enviando || confirmando"
+                  class="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
                   :aria-label="`Eliminar componente ${comp.nombre || indice + 1}`"
                   @click="emit('eliminarComponente', indice)"
                 >
                   <Trash2 class="h-4 w-4" />
-                </button>
+                </Button>
               </div>
 
               <div class="grid gap-2 sm:grid-cols-12">
                 <div class="space-y-1 sm:col-span-5">
-                  <label :for="`comp-nombre-${indice}`" class="text-xs text-muted-foreground">
+                  <Label :for="`comp-nombre-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                     Nombre
-                  </label>
-                  <input
-                    :id="`comp-nombre-${indice}`"
+                  </Label>
+                  <Input
+                    :id="`comp-nombre-${comp._uid}`"
                     type="text"
                     maxlength="150"
-                    :value="comp.nombre"
-                    :aria-invalid="Boolean(erroresCampos[`comp.${indice}.nombre`])"
-                    class="h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :model-value="comp.nombre"
+                    :aria-invalid="Boolean(erroresCampos[`comp.${comp._uid}.nombre`])"
+                    :aria-describedby="
+                      erroresCampos[`comp.${comp._uid}.nombre`]
+                        ? `err-comp-nombre-${comp._uid}`
+                        : undefined
+                    "
+                    class="h-8 bg-background px-2.5 text-xs md:text-xs"
                     :class="
-                      erroresCampos[`comp.${indice}.nombre`]
+                      erroresCampos[`comp.${comp._uid}.nombre`]
                         ? 'border-destructive focus-visible:ring-destructive'
                         : ''
                     "
-                    @input="
-                      emit(
-                        'actualizarComponente',
-                        indice,
-                        'nombre',
-                        ($event.target as HTMLInputElement).value,
-                      )
-                    "
+                    @update:model-value="emit('actualizarComponente', indice, 'nombre', String($event))"
                   />
                   <p
-                    v-if="erroresCampos[`comp.${indice}.nombre`]"
+                    v-if="erroresCampos[`comp.${comp._uid}.nombre`]"
+                    :id="`err-comp-nombre-${comp._uid}`"
                     class="text-xs text-destructive"
                   >
-                    {{ erroresCampos[`comp.${indice}.nombre`] }}
+                    {{ erroresCampos[`comp.${comp._uid}.nombre`] }}
                   </p>
                 </div>
 
                 <div class="space-y-1 sm:col-span-2">
-                  <label :for="`comp-cant-${indice}`" class="text-xs text-muted-foreground">
+                  <Label :for="`comp-cant-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                     Cantidad
-                  </label>
-                  <input
-                    :id="`comp-cant-${indice}`"
+                  </Label>
+                  <Input
+                    :id="`comp-cant-${comp._uid}`"
                     type="number"
                     min="0.01"
                     step="0.01"
-                    :value="comp.cantidad"
-                    :aria-invalid="Boolean(erroresCampos[`comp.${indice}.cantidad`])"
-                    class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :model-value="comp.cantidad"
+                    :aria-invalid="Boolean(erroresCampos[`comp.${comp._uid}.cantidad`])"
+                    :aria-describedby="
+                      erroresCampos[`comp.${comp._uid}.cantidad`]
+                        ? `err-comp-cantidad-${comp._uid}`
+                        : undefined
+                    "
+                    class="h-8 bg-background px-2 text-xs tabular-nums md:text-xs"
                     :class="
-                      erroresCampos[`comp.${indice}.cantidad`]
+                      erroresCampos[`comp.${comp._uid}.cantidad`]
                         ? 'border-destructive focus-visible:ring-destructive'
                         : ''
                     "
                     @input="onInputNumeroComponente(indice, 'cantidad', $event)"
                     @blur="onBlurNumeroComponente(indice, 'cantidad', $event)"
                   />
+                  <p
+                    v-if="erroresCampos[`comp.${comp._uid}.cantidad`]"
+                    :id="`err-comp-cantidad-${comp._uid}`"
+                    class="text-xs text-destructive"
+                  >
+                    {{ erroresCampos[`comp.${comp._uid}.cantidad`] }}
+                  </p>
                 </div>
 
                 <div class="space-y-1 sm:col-span-3">
-                  <label :for="`comp-costo-${indice}`" class="text-xs text-muted-foreground">
+                  <Label :for="`comp-costo-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                     Costo unit. (MXN)
-                  </label>
-                  <input
-                    :id="`comp-costo-${indice}`"
+                  </Label>
+                  <Input
+                    :id="`comp-costo-${comp._uid}`"
                     type="number"
                     min="0"
                     step="0.01"
-                    :value="comp.costo_unitario_estimado"
-                    :aria-invalid="Boolean(erroresCampos[`comp.${indice}.costo_unitario_estimado`])"
-                    class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :model-value="comp.costo_unitario_estimado"
+                    :aria-invalid="
+                      Boolean(erroresCampos[`comp.${comp._uid}.costo_unitario_estimado`])
+                    "
+                    :aria-describedby="
+                      erroresCampos[`comp.${comp._uid}.costo_unitario_estimado`]
+                        ? `err-comp-costo-${comp._uid}`
+                        : undefined
+                    "
+                    class="h-8 bg-background px-2 text-xs tabular-nums md:text-xs"
                     :class="
-                      erroresCampos[`comp.${indice}.costo_unitario_estimado`]
+                      erroresCampos[`comp.${comp._uid}.costo_unitario_estimado`]
                         ? 'border-destructive focus-visible:ring-destructive'
                         : ''
                     "
                     @input="onInputNumeroComponente(indice, 'costo_unitario_estimado', $event)"
                     @blur="onBlurNumeroComponente(indice, 'costo_unitario_estimado', $event)"
                   />
+                  <p
+                    v-if="erroresCampos[`comp.${comp._uid}.costo_unitario_estimado`]"
+                    :id="`err-comp-costo-${comp._uid}`"
+                    class="text-xs text-destructive"
+                  >
+                    {{ erroresCampos[`comp.${comp._uid}.costo_unitario_estimado`] }}
+                  </p>
                 </div>
 
                 <div class="space-y-1 sm:col-span-2">
-                  <label :for="`comp-minutos-${indice}`" class="text-xs text-muted-foreground">
+                  <Label :for="`comp-minutos-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                     Minutos
-                  </label>
-                  <input
-                    :id="`comp-minutos-${indice}`"
+                  </Label>
+                  <Input
+                    :id="`comp-minutos-${comp._uid}`"
                     type="number"
                     min="0"
                     max="10000"
                     step="1"
-                    :value="comp.minutos_estimados ?? ''"
-                    class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    :model-value="comp.minutos_estimados ?? ''"
+                    class="h-8 bg-background px-2 text-xs tabular-nums md:text-xs"
                     @input="
                       emit(
                         'actualizarComponente',
@@ -877,29 +906,29 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
                 <button
                   type="button"
                   class="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  :aria-expanded="Boolean(detallesAbiertos[indice])"
-                  @click="toggleDetalles(indice)"
+                  :aria-expanded="Boolean(detallesAbiertos[comp._uid])"
+                  @click="toggleDetalles(comp._uid)"
                 >
                   <span class="truncate">
                     {{ resumenSecundarioComponente(comp) }}
                   </span>
                   <span class="inline-flex shrink-0 items-center gap-1 font-medium text-brand-ink">
-                    {{ detallesAbiertos[indice] ? "Ocultar detalles" : "Detalles y proveedor" }}
-                    <ChevronUp v-if="detallesAbiertos[indice]" class="h-3.5 w-3.5" />
+                    {{ detallesAbiertos[comp._uid] ? "Ocultar detalles" : "Detalles y proveedor" }}
+                    <ChevronUp v-if="detallesAbiertos[comp._uid]" class="h-3.5 w-3.5" />
                     <ChevronDown v-else class="h-3.5 w-3.5" />
                   </span>
                 </button>
 
                 <div
-                  v-if="detallesAbiertos[indice]"
+                  v-if="detallesAbiertos[comp._uid]"
                   class="mt-2.5 grid gap-2 sm:grid-cols-12"
                 >
                   <div class="space-y-1 sm:col-span-4">
-                    <label :for="`comp-tipo-${indice}`" class="text-xs text-muted-foreground">
+                    <Label :for="`comp-tipo-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                       Tipo
-                    </label>
+                    </Label>
                     <select
-                      :id="`comp-tipo-${indice}`"
+                      :id="`comp-tipo-${comp._uid}`"
                       :value="comp.tipo"
                       class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       @change="
@@ -922,38 +951,45 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
                   </div>
 
                   <div class="space-y-1 sm:col-span-4">
-                    <label :for="`comp-unidad-${indice}`" class="text-xs text-muted-foreground">
+                    <Label :for="`comp-unidad-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                       Unidad
-                    </label>
-                    <input
-                      :id="`comp-unidad-${indice}`"
+                    </Label>
+                    <Input
+                      :id="`comp-unidad-${comp._uid}`"
                       type="text"
                       maxlength="50"
-                      :value="comp.unidad_medida"
-                      :aria-invalid="Boolean(erroresCampos[`comp.${indice}.unidad_medida`])"
-                      class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      :model-value="comp.unidad_medida"
+                      :aria-invalid="Boolean(erroresCampos[`comp.${comp._uid}.unidad_medida`])"
+                      :aria-describedby="
+                        erroresCampos[`comp.${comp._uid}.unidad_medida`]
+                          ? `err-comp-unidad-${comp._uid}`
+                          : undefined
+                      "
+                      class="h-8 bg-background px-2 text-xs md:text-xs"
                       :class="
-                        erroresCampos[`comp.${indice}.unidad_medida`]
+                        erroresCampos[`comp.${comp._uid}.unidad_medida`]
                           ? 'border-destructive focus-visible:ring-destructive'
                           : ''
                       "
-                      @input="
-                        emit(
-                          'actualizarComponente',
-                          indice,
-                          'unidad_medida',
-                          ($event.target as HTMLInputElement).value,
-                        )
+                      @update:model-value="
+                        emit('actualizarComponente', indice, 'unidad_medida', String($event))
                       "
                     />
+                    <p
+                      v-if="erroresCampos[`comp.${comp._uid}.unidad_medida`]"
+                      :id="`err-comp-unidad-${comp._uid}`"
+                      class="text-xs text-destructive"
+                    >
+                      {{ erroresCampos[`comp.${comp._uid}.unidad_medida`] }}
+                    </p>
                   </div>
 
                   <div class="space-y-1 sm:col-span-4">
-                    <label :for="`comp-ttiempo-${indice}`" class="text-xs text-muted-foreground">
+                    <Label :for="`comp-ttiempo-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                       Tipo tiempo
-                    </label>
+                    </Label>
                     <select
-                      :id="`comp-ttiempo-${indice}`"
+                      :id="`comp-ttiempo-${comp._uid}`"
                       :value="comp.tipo_tiempo ?? ''"
                       class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       @change="
@@ -974,66 +1010,53 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
                   </div>
 
                   <div class="space-y-1 sm:col-span-4">
-                    <label :for="`comp-prov-${indice}`" class="text-xs text-muted-foreground">
+                    <Label :for="`comp-prov-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                       Proveedor
-                    </label>
-                    <input
-                      :id="`comp-prov-${indice}`"
+                    </Label>
+                    <Input
+                      :id="`comp-prov-${comp._uid}`"
                       type="text"
                       maxlength="150"
-                      :value="comp.proveedor_sugerido ?? ''"
+                      :model-value="comp.proveedor_sugerido ?? ''"
                       placeholder="Opcional"
-                      class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      @input="
-                        emit(
-                          'actualizarComponente',
-                          indice,
-                          'proveedor_sugerido',
-                          ($event.target as HTMLInputElement).value || null,
-                        )
+                      class="h-8 bg-background px-2 text-xs md:text-xs"
+                      @update:model-value="
+                        emit('actualizarComponente', indice, 'proveedor_sugerido', String($event) || null)
                       "
                     />
                   </div>
 
                   <div class="space-y-1 sm:col-span-8">
-                    <label :for="`comp-como-${indice}`" class="text-xs text-muted-foreground">
+                    <Label :for="`comp-como-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                       Cómo se consigue / notas
-                    </label>
-                    <input
-                      :id="`comp-como-${indice}`"
+                    </Label>
+                    <Input
+                      :id="`comp-como-${comp._uid}`"
                       type="text"
                       maxlength="500"
-                      :value="comp.como_se_consigue ?? ''"
+                      :model-value="comp.como_se_consigue ?? ''"
                       placeholder="Tienda local, papelería, elaboración en taller…"
-                      class="h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      @input="
-                        emit(
-                          'actualizarComponente',
-                          indice,
-                          'como_se_consigue',
-                          ($event.target as HTMLInputElement).value || null,
-                        )
+                      class="h-8 bg-background px-2 text-xs md:text-xs"
+                      @update:model-value="
+                        emit('actualizarComponente', indice, 'como_se_consigue', String($event) || null)
                       "
                     />
                   </div>
 
-                  <div class="sm:col-span-12">
-                    <label class="flex h-8 cursor-pointer items-center gap-1.5 text-xs text-foreground">
-                      <input
-                        type="checkbox"
-                        :checked="comp.requiere_pedido_previo"
-                        class="h-3.5 w-3.5 rounded border-input accent-brand-ink"
-                        @change="
-                          emit(
-                            'actualizarComponente',
-                            indice,
-                            'requiere_pedido_previo',
-                            ($event.target as HTMLInputElement).checked,
-                          )
-                        "
-                      />
+                  <div class="flex h-8 items-center gap-2 sm:col-span-12">
+                    <Checkbox
+                      :id="`comp-pedido-previo-${comp._uid}`"
+                      :checked="comp.requiere_pedido_previo"
+                      @update:checked="
+                        emit('actualizarComponente', indice, 'requiere_pedido_previo', Boolean($event))
+                      "
+                    />
+                    <Label
+                      :for="`comp-pedido-previo-${comp._uid}`"
+                      class="cursor-pointer text-xs font-normal text-foreground"
+                    >
                       Requiere pedido previo
-                    </label>
+                    </Label>
                   </div>
                 </div>
               </div>
@@ -1058,16 +1081,31 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-xs text-muted-foreground">
           Al confirmar se guardará el producto y sus componentes nuevos en una sola operación.
+          <span class="hidden items-center gap-1 pl-1.5 lg:inline-flex">
+            <kbd class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              Ctrl
+            </kbd>
+            <span>+</span>
+            <kbd class="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
+              Enter
+            </kbd>
+          </span>
         </p>
         <Button
           type="button"
-          :disabled="confirmando"
+          :disabled="confirmando || enviando"
           class="bg-brand-cta text-brand-cta-foreground hover:bg-brand-cta/90"
           @click="emit('confirmar')"
         >
-          <Loader2 v-if="confirmando" class="mr-1.5 h-4 w-4 animate-spin" />
+          <Loader2 v-if="confirmando || enviando" class="mr-1.5 h-4 w-4 animate-spin" />
           <CheckCircle2 v-else class="mr-1.5 h-4 w-4" />
-          {{ confirmando ? "Registrando producto…" : "Confirmar y registrar producto" }}
+          {{
+            confirmando
+              ? "Registrando producto…"
+              : enviando
+                ? "Actualizando borrador…"
+                : "Confirmar y registrar producto"
+          }}
         </Button>
       </div>
     </footer>

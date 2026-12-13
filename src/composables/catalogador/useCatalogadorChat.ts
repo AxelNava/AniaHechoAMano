@@ -31,11 +31,26 @@ export interface EnvioTurnoCatalogador {
   audioEtiqueta?: string;
 }
 
+export interface ComponenteBorradorEditable extends ComponenteBorradorDto {
+  readonly _uid: string;
+}
+
+export interface BorradorCatalogacionEditable extends Omit<BorradorCatalogacionDto, "componentes"> {
+  componentes: ComponenteBorradorEditable[];
+}
+
 function crearIdMensaje(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   return `cat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+let contadorUidComponente = 0;
+
+function crearUidComponente(): string {
+  contadorUidComponente += 1;
+  return `comp-${Date.now().toString(36)}-${contadorUidComponente}`;
 }
 
 function mensajeErrorCatalogador(err: unknown, fallback: string): string {
@@ -62,12 +77,32 @@ function mensajeErrorCatalogador(err: unknown, fallback: string): string {
   return fallback;
 }
 
-function clonarBorrador(borrador: BorradorCatalogacionDto): BorradorCatalogacionDto {
+function clonarBorrador(
+  borrador: BorradorCatalogacionDto | BorradorCatalogacionEditable,
+): BorradorCatalogacionEditable {
   return {
     mensaje_asistente: borrador.mensaje_asistente,
     transcripcion_audio: borrador.transcripcion_audio ?? null,
     producto: { ...borrador.producto },
-    componentes: borrador.componentes.map((comp) => ({ ...comp })),
+    componentes: borrador.componentes.map((comp) => ({
+      ...comp,
+      _uid: "_uid" in comp && typeof comp._uid === "string" ? comp._uid : crearUidComponente(),
+    })),
+    resumen_costeo: {
+      ...borrador.resumen_costeo,
+      advertencias: [...borrador.resumen_costeo.advertencias],
+    },
+  };
+}
+
+function serializarBorradorParaApi(
+  borrador: BorradorCatalogacionEditable,
+): BorradorCatalogacionDto {
+  return {
+    mensaje_asistente: borrador.mensaje_asistente,
+    transcripcion_audio: borrador.transcripcion_audio ?? null,
+    producto: { ...borrador.producto },
+    componentes: borrador.componentes.map(({ _uid: _, ...comp }) => ({ ...comp })),
     resumen_costeo: {
       ...borrador.resumen_costeo,
       advertencias: [...borrador.resumen_costeo.advertencias],
@@ -83,8 +118,8 @@ function filtrarAdvertenciasManuales(advertencias: readonly string[]): string[] 
 
 export function useCatalogadorChat() {
   const mensajes = ref<MensajeCatalogadorChat[]>([]);
-  const borrador = ref<BorradorCatalogacionDto | null>(null);
-  const borradorAnterior = ref<BorradorCatalogacionDto | null>(null);
+  const borrador = ref<BorradorCatalogacionEditable | null>(null);
+  const borradorAnterior = ref<BorradorCatalogacionEditable | null>(null);
   const advertenciasServidor = ref<string[]>([]);
   const ultimoResultado = shallowRef<ResultadoConfirmacionCatalogacionDto | null>(null);
   const advertenciaPortadaPostConfirmacion = shallowRef("");
@@ -135,7 +170,7 @@ export function useCatalogadorChat() {
   }
 
   async function enviarTurno(entrada: EnvioTurnoCatalogador): Promise<boolean> {
-    if (enviando.value || confirmando.value) {
+    if (enviando.value || confirmando.value || ultimoResultado.value !== null) {
       return false;
     }
 
@@ -208,7 +243,7 @@ export function useCatalogadorChat() {
       }
       if (borrador.value) {
         payload.borrador_actual = {
-          ...clonarBorrador(borrador.value),
+          ...serializarBorradorParaApi(borrador.value),
           resumen_costeo: resumenCosteoVivo.value ?? borrador.value.resumen_costeo,
         };
       }
@@ -328,11 +363,13 @@ export function useCatalogadorChat() {
     campo: K,
     valor: ComponenteBorradorDto[K],
   ): void {
-    if (!borrador.value || !borrador.value.componentes[indice]) {
+    const comp = borrador.value?.componentes[indice];
+    if (!comp) {
       return;
     }
-    borrador.value.componentes[indice][campo] = valor;
-    limpiarErrorCampo(`comp.${indice}.${String(campo)}`);
+    const editable: ComponenteBorradorDto = comp;
+    editable[campo] = valor;
+    limpiarErrorCampo(`comp.${comp._uid}.${String(campo)}`);
   }
 
   function agregarComponente(): void {
@@ -344,6 +381,7 @@ export function useCatalogadorChat() {
       return;
     }
     borrador.value.componentes.push({
+      _uid: crearUidComponente(),
       componente_existente_id: null,
       tipo: "MATERIAL",
       nombre: "",
@@ -368,6 +406,23 @@ export function useCatalogadorChat() {
     }
     const [eliminado] = borrador.value.componentes.splice(indice, 1);
     if (eliminado) {
+      const prefijo = `comp.${eliminado._uid}.`;
+      const erroresRestantes: Record<string, string> = {};
+      let huboCambioErrores = false;
+      for (const [clave, valor] of Object.entries(erroresCampos.value)) {
+        if (clave.startsWith(prefijo)) {
+          huboCambioErrores = true;
+        } else {
+          erroresRestantes[clave] = valor;
+        }
+      }
+      if (huboCambioErrores) {
+        erroresCampos.value = erroresRestantes;
+        if (Object.keys(erroresRestantes).length === 0) {
+          errorConfirmacion.value = "";
+        }
+      }
+
       const snapshot = { ...eliminado };
       toast(`Componente "${snapshot.nombre || `#${indice + 1}`}" eliminado.`, {
         action: {
@@ -396,7 +451,7 @@ export function useCatalogadorChat() {
     limpiarErrorCampo("producto.precio_base_sugerido");
   }
 
-  function validarBorradorAntesDeConfirmar(actual: BorradorCatalogacionDto): {
+  function validarBorradorAntesDeConfirmar(actual: BorradorCatalogacionEditable): {
     mensaje: string | null;
     errores: Record<string, string>;
   } {
@@ -426,18 +481,18 @@ export function useCatalogadorChat() {
     for (let i = 0; i < actual.componentes.length; i += 1) {
       const comp = actual.componentes[i];
       if (!comp.nombre.trim()) {
-        errores[`comp.${i}.nombre`] = `El componente #${i + 1} debe tener un nombre.`;
+        errores[`comp.${comp._uid}.nombre`] = `El componente #${i + 1} debe tener un nombre.`;
       }
       if (!comp.unidad_medida.trim()) {
-        errores[`comp.${i}.unidad_medida`] =
+        errores[`comp.${comp._uid}.unidad_medida`] =
           `El componente "${comp.nombre || `#${i + 1}`}" debe tener una unidad de medida.`;
       }
       if (!Number.isFinite(comp.cantidad) || comp.cantidad < 0.01) {
-        errores[`comp.${i}.cantidad`] =
+        errores[`comp.${comp._uid}.cantidad`] =
           `La cantidad de "${comp.nombre || `#${i + 1}`}" debe ser mayor a 0.`;
       }
       if (!Number.isFinite(comp.costo_unitario_estimado) || comp.costo_unitario_estimado < 0) {
-        errores[`comp.${i}.costo_unitario_estimado`] =
+        errores[`comp.${comp._uid}.costo_unitario_estimado`] =
           `El costo unitario de "${comp.nombre || `#${i + 1}`}" no puede ser negativo.`;
       }
     }

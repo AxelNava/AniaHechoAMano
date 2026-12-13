@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, shallowRef, useTemplateRef, watch } from "vue";
-import { AudioLines, RefreshCw, RotateCcw, Sparkles } from "lucide-vue-next";
+import { AudioLines, CheckCircle2, PackagePlus, RefreshCw, RotateCcw, Sparkles } from "lucide-vue-next";
 import { Button } from "@/components/ui/button";
 import CatalogadorCompositor from "@/components/catalogador/CatalogadorCompositor.vue";
 import type { EnvioTurnoCatalogador } from "@/composables/catalogador/useCatalogadorChat";
@@ -15,6 +15,7 @@ interface Props {
   puedeReintentar: boolean;
   envioExitosoTick: number;
   tieneBorrador: boolean;
+  confirmado: boolean;
   categorias: readonly CategoryDto[];
   categoriaInicialId: number | null;
 }
@@ -101,7 +102,7 @@ function confirmarReinicio(): void {
           </select>
         </template>
 
-        <template v-if="mensajes.length > 0 || tieneBorrador">
+        <template v-if="(mensajes.length > 0 || tieneBorrador) && !confirmado">
           <div v-if="confirmandoReinicio" class="flex items-center gap-1.5">
             <span class="text-xs font-medium text-foreground">¿Reiniciar?</span>
             <Button
@@ -274,7 +275,34 @@ function confirmarReinicio(): void {
       </div>
     </div>
 
+    <div
+      v-if="confirmado"
+      class="shrink-0 space-y-2.5 border-t border-border bg-brand-surface/35 p-3.5"
+      role="status"
+    >
+      <div class="flex items-start gap-2.5">
+        <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-brand-ink" aria-hidden="true" />
+        <div class="min-w-0 space-y-0.5">
+          <p class="text-xs font-semibold text-foreground">Catalogación confirmada</p>
+          <p class="text-xs leading-relaxed text-muted-foreground">
+            Esta conversación quedó cerrada tras registrar el producto. Inicia una nueva sesión para
+            catalogar otro.
+          </p>
+        </div>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        class="w-full bg-brand-cta text-brand-cta-foreground hover:bg-brand-cta/90 sm:w-auto"
+        @click="emit('reiniciar')"
+      >
+        <PackagePlus class="mr-1.5 h-4 w-4" />
+        Catalogar otro producto
+      </Button>
+    </div>
+
     <CatalogadorCompositor
+      v-else
       ref="compositor"
       :enviando="enviando"
       :tiene-borrador="tieneBorrador"
