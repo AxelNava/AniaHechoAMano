@@ -31,4 +31,35 @@ describe("AdminHeader", () => {
     await wrapper.get('button[aria-label="Cerrar sesión"]').trigger("click");
     expect(store.signout).toHaveBeenCalledOnce();
   });
+
+  it("agrupa navegación en pilares operativos y abre/cierra el menú de Catálogo", async () => {
+    const wrapper = mount(AdminHeader, {
+      global: {
+        stubs: {
+          RouterLink: {
+            props: ["to"],
+            template: '<a :href="to"><slot /></a>',
+          },
+          DarkModeToggle: true,
+        },
+      },
+    });
+
+    const botonCatalogo = wrapper.get('button[aria-controls="admin-nav-group-catalogo"]');
+    expect(botonCatalogo.text()).toContain("Catálogo");
+    expect(botonCatalogo.attributes("aria-expanded")).toBe("false");
+    expect(wrapper.find("#admin-nav-group-catalogo").exists()).toBe(false);
+
+    await botonCatalogo.trigger("click");
+    expect(botonCatalogo.attributes("aria-expanded")).toBe("true");
+    const menuCatalogo = wrapper.get("#admin-nav-group-catalogo");
+    expect(menuCatalogo.text()).toContain("Productos");
+    expect(menuCatalogo.text()).toContain("Componentes");
+    expect(menuCatalogo.text()).toContain("Catalogador IA");
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("#admin-nav-group-catalogo").exists()).toBe(false);
+    wrapper.unmount();
+  });
 });
