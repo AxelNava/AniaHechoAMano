@@ -1,15 +1,33 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { PedidoHistorialListItemDto } from "@/types/orders/orderHistoryDto";
-import { formatCurrency } from "@/utils/orderDisplay";
+import { formatCurrency, getAnticipoResumen } from "@/utils/orderDisplay";
 
-defineProps<{
+const props = defineProps<{
   row: PedidoHistorialListItemDto;
   value: unknown;
 }>();
+
+const anticipo = computed(() => getAnticipoResumen(props.row));
 </script>
 
 <template>
-  <span class="font-semibold text-text-page">
-    {{ formatCurrency(row.precio_final_total) }}
-  </span>
+  <div class="inline-flex flex-col items-end gap-0.5 tabular-nums">
+    <span class="font-semibold text-foreground">
+      {{ formatCurrency(row.precio_final_total) }}
+    </span>
+    <span
+      v-if="anticipo"
+      :class="[
+        'text-xs font-medium',
+        anticipo.tone === 'paid'
+          ? 'text-success-foreground'
+          : anticipo.tone === 'pending'
+            ? 'text-warning-foreground'
+            : 'text-muted-foreground',
+      ]"
+    >
+      {{ anticipo.label }}
+    </span>
+  </div>
 </template>

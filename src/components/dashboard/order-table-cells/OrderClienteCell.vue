@@ -12,5 +12,7 @@ const cliente = computed(() => getClienteNombre(props.row));
 </script>
 
 <template>
-  <span class="font-medium text-text-page">{{ cliente }}</span>
+  <span class="block max-w-[11rem] truncate font-medium text-foreground" :title="cliente">
+    {{ cliente }}
+  </span>
 </template>

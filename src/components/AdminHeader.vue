@@ -31,8 +31,21 @@ const email = computed(() =>
   typeof authStore.profile?.email === "string" ? authStore.profile.email : "",
 );
 
-const esRutaActiva = (href: string) =>
-  route.path === href || (href !== "/" && route.path.startsWith(`${href}/`));
+// Las rutas `/admin/products/:id/orders...` pertenecen operativamente a Pedidos,
+// no al catálogo de Productos.
+const esRutaPedidoDeProducto = computed(() =>
+  /^\/admin\/products\/[^/]+\/orders(?:\/|$)/.test(route.path),
+);
+
+const esRutaActiva = (href: string) => {
+  if (href === "/admin/products" && esRutaPedidoDeProducto.value) {
+    return false;
+  }
+  if (href === "/admin/orders" && esRutaPedidoDeProducto.value) {
+    return true;
+  }
+  return route.path === href || (href !== "/" && route.path.startsWith(`${href}/`));
+};
 
 const navGroups: readonly NavGroup[] = [
   {

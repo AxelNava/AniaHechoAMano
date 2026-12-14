@@ -1,29 +1,22 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { RouteLocationRaw } from "vue-router";
 import type { PedidoHistorialListItemDto } from "@/types/orders/orderHistoryDto";
+import { getOrderDetailRoute } from "@/utils/orderDisplay";
 
 const props = defineProps<{
   row: PedidoHistorialListItemDto;
   value: unknown;
 }>();
 
-// Si el pedido tiene un producto base, abre el detalle dentro del flujo del
-// producto; si no (pedido sólo personalizado), usa la ruta global.
-const to = computed<RouteLocationRaw>(() =>
-  props.row.producto_id !== null
-    ? {
-        name: "admin-product-order-detail",
-        params: { id: props.row.producto_id, pedidoId: props.row.id },
-      }
-    : { name: "admin-order-detail", params: { pedidoId: props.row.id } },
-);
+const nombre = computed(() => props.row.nombre?.trim() || "Pedido");
+const to = computed(() => getOrderDetailRoute(props.row));
 </script>
 
 <template>
   <router-link
     :to="to"
-    class="inline-flex items-center gap-1 rounded-md border border-text-page/30 bg-white px-3 py-1.5 text-xs font-medium text-text-page shadow-sm transition-colors hover:bg-text-page hover:text-white"
+    :aria-label="`Ver detalle del pedido #${row.id} — ${nombre}`"
+    class="inline-flex min-h-9 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-brand-border bg-card px-3 py-1.5 text-xs font-medium text-brand-ink shadow-xs transition-colors hover:bg-brand-cta hover:text-brand-cta-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
   >
     Ver detalle
   </router-link>

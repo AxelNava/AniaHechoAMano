@@ -38,7 +38,7 @@ describe("OrderEstadoCell", () => {
       .filter((badge) => badge.text() === "Retrasado");
     expect(delayedBadges).toHaveLength(1);
     expect(delayedBadges[0].classes()).toEqual(
-      expect.arrayContaining(["bg-amber-100", "text-amber-800"]),
+      expect.arrayContaining(["bg-destructive/15", "text-destructive"]),
     );
   });
 

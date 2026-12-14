@@ -8,8 +8,9 @@ const store = vi.hoisted(() => ({
   error: null as string | null,
   signout: vi.fn(),
 }));
+const routeMock = vi.hoisted(() => ({ path: "/admin/products" }));
 vi.mock("@/stores/authStore", () => ({ useAuthStore: () => store }));
-vi.mock("vue-router", () => ({ useRoute: () => ({ path: "/admin/products" }) }));
+vi.mock("vue-router", () => ({ useRoute: () => routeMock }));
 
 describe("AdminHeader", () => {
   it("muestra perfil mínimo e inicia el logout OIDC sin tokens", async () => {
@@ -60,6 +61,29 @@ describe("AdminHeader", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     await wrapper.vm.$nextTick();
     expect(wrapper.find("#admin-nav-group-catalogo").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  it("resalta Pedidos en lugar de Catálogo en rutas de pedidos por producto", () => {
+    routeMock.path = "/admin/products/2/orders/4";
+    const wrapper = mount(AdminHeader, {
+      global: {
+        stubs: {
+          RouterLink: {
+            props: ["to"],
+            template: '<a :href="to"><slot /></a>',
+          },
+          DarkModeToggle: true,
+        },
+      },
+    });
+
+    const botonPedidos = wrapper.get('button[aria-controls="admin-nav-group-pedidos"]');
+    const botonCatalogo = wrapper.get('button[aria-controls="admin-nav-group-catalogo"]');
+    expect(botonPedidos.classes()).toContain("bg-brand-surface");
+    expect(botonCatalogo.classes()).not.toContain("bg-brand-surface");
+
+    routeMock.path = "/admin/products";
     wrapper.unmount();
   });
 });

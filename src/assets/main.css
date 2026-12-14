@@ -49,6 +49,9 @@
     --color-warning: var(--warning);
     --color-warning-foreground: var(--warning-foreground);
     --color-warning-border: var(--warning-border);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-success-border: var(--success-border);
     --color-viewer-canvas: var(--viewer-canvas);
 
     --color-chart-1: var(--chart-1);
@@ -114,6 +117,9 @@
     --warning: oklch(0.96 0.05 85);
     --warning-foreground: oklch(0.38 0.1 65);
     --warning-border: oklch(0.75 0.13 78 / 0.55);
+    --success: oklch(0.95 0.045 155);
+    --success-foreground: oklch(0.34 0.095 155);
+    --success-border: oklch(0.72 0.11 155 / 0.45);
     --viewer-canvas: oklch(0.17 0.012 330);
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
@@ -137,7 +143,7 @@
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0.008 330);
     --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0.008 330);
+    --popover: oklch(0.255 0.012 330);
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.985 0 0);
     --primary-foreground: oklch(0.205 0 0);
@@ -162,6 +168,9 @@
     --warning: oklch(0.28 0.06 75);
     --warning-foreground: oklch(0.92 0.07 85);
     --warning-border: oklch(0.68 0.12 78 / 0.45);
+    --success: oklch(0.26 0.055 155);
+    --success-foreground: oklch(0.88 0.08 155);
+    --success-border: oklch(0.62 0.1 155 / 0.4);
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);
     --chart-3: oklch(0.769 0.188 70.08);

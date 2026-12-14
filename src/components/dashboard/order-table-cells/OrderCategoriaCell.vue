@@ -8,5 +8,5 @@ defineProps<{
 </script>
 
 <template>
-  <span class="text-text-page2">{{ row.categoria || "—" }}</span>
+  <span class="text-sm text-muted-foreground">{{ row.categoria || "—" }}</span>
 </template>

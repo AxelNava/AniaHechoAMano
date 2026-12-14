@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { AlertCircle, RefreshCw } from "lucide-vue-next";
+import { Button } from "@/components/ui/button";
 
 withDefaults(
   defineProps<{
+    title?: string;
     message?: string;
     retrying?: boolean;
+    headingTag?: "h1" | "h2";
   }>(),
   {
+    title: "No pudimos cargar el historial",
     message: "",
     retrying: false,
+    headingTag: "h2",
   },
 );
 
@@ -19,25 +24,32 @@ const emit = defineEmits<{
 
 <template>
   <div
-    class="bg-white rounded-lg shadow ring-1 ring-secondary px-6 py-12 text-center"
+    class="rounded-lg border border-border bg-card px-6 py-12 text-center shadow-sm"
     role="alert"
-    aria-live="polite"
   >
-    <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50">
-      <AlertCircle class="h-7 w-7 text-red-500" />
+    <div
+      class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10"
+    >
+      <AlertCircle class="h-7 w-7 text-destructive" aria-hidden="true" />
     </div>
-    <h3 class="text-lg font-semibold text-text-page">No pudimos cargar el historial</h3>
-    <p class="mx-auto mt-1 max-w-md text-sm text-text-page2">
-      {{ message || "Ocurrió un error al obtener los pedidos. Revisa tu conexión e inténtalo de nuevo." }}
+    <component :is="headingTag" class="text-lg font-semibold text-foreground">{{ title }}</component>
+    <p class="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+      {{
+        message || "Ocurrió un error al obtener los pedidos. Revisa tu conexión e inténtalo de nuevo."
+      }}
     </p>
-    <button
+    <Button
       type="button"
       :disabled="retrying"
-      class="mt-5 inline-flex items-center gap-2 rounded-md bg-text-page px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-text-page/90 disabled:cursor-not-allowed disabled:opacity-60"
+      class="mt-5 bg-brand-cta text-brand-cta-foreground hover:bg-brand-cta-hover"
       @click="emit('retry')"
     >
-      <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': retrying }" />
+      <RefreshCw
+        class="h-4 w-4 motion-reduce:animate-none"
+        :class="{ 'animate-spin': retrying }"
+        aria-hidden="true"
+      />
       {{ retrying ? "Reintentando..." : "Reintentar" }}
-    </button>
+    </Button>
   </div>
 </template>
