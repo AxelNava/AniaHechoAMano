@@ -25,6 +25,12 @@ import type { ProductDto, ProductImageItem } from "@/types/products/ProductDto";
 import type { ComponentsDto } from "@/types/products/ComponentsDto";
 import { normalizeProductImages } from "@/composables/products/useProductImages";
 import { serializarComponentes } from "@/composables/products/useProductComponents";
+import {
+  esMontoValidoDosDecimales,
+  normalizarMontoAlSalir,
+  redondearMontoDosDecimales,
+  sanitizarMontoDosDecimales,
+} from "@/utils/currencyInput";
 
 const router = useRouter();
 const route = useRoute();
@@ -53,7 +59,7 @@ const formRef = useTemplateRef<HTMLFormElement>("formRef");
 const product = ref({
   name: "",
   description: "",
-  price: 0,
+  price: 0 as number | string,
   categoryId: null as number | null,
   activo: true,
   permite_modificaciones: false,
@@ -64,7 +70,7 @@ const categories = ref<{ id: number; nombre: string }[]>([]);
 
 const computeSnapshot = () =>
   JSON.stringify({
-    product: product.value,
+    product: { ...product.value, price: Number(product.value.price) },
     components: productComponents.value.map((c) => `${c.componente_id}:${c.cantidad}`),
     images: productImages.value.map(
       (img) =>
@@ -76,9 +82,21 @@ const isDirty = computed(
   () => initialSnapshot.value !== "" && computeSnapshot() !== initialSnapshot.value,
 );
 
-const priceInvalid = computed(
-  () => Number.isNaN(Number(product.value.price)) || Number(product.value.price) < 0,
-);
+const priceInvalid = computed(() => !esMontoValidoDosDecimales(product.value.price));
+
+const onPriceInput = (event: Event) => {
+  const input = event.target as HTMLInputElement | null;
+  if (!input) return;
+  const limpio = sanitizarMontoDosDecimales(input.value);
+  if (input.value !== limpio) {
+    input.value = limpio;
+  }
+  product.value.price = limpio;
+};
+
+const onPriceBlur = () => {
+  product.value.price = normalizarMontoAlSalir(product.value.price);
+};
 
 const nameInvalid = computed(() => nameTouched.value && !product.value.name.trim());
 
@@ -86,7 +104,7 @@ const syncProductFromData = (data: ProductDto) => {
   product.value = {
     name: data.nombre,
     description: data.descripcion || "",
-    price: Number(data.precio_base),
+    price: redondearMontoDosDecimales(Number(data.precio_base)),
     categoryId: data.categoria_id,
     activo: data.activo ?? true,
     permite_modificaciones: data.permite_modificaciones ?? false,
@@ -195,7 +213,7 @@ const updateProduct = async () => {
   }
 
   if (priceInvalid.value) {
-    submitError.value = "El precio base debe ser un número igual o mayor a 0.";
+    submitError.value = "El precio base debe ser un número igual o mayor a 0 con máximo 2 decimales.";
     return;
   }
 
@@ -204,7 +222,7 @@ const updateProduct = async () => {
     const formData = new FormData();
     formData.append("nombre", product.value.name);
     formData.append("descripcion", product.value.description);
-    formData.append("precio_base", String(product.value.price));
+    formData.append("precio_base", String(Number(product.value.price)));
     formData.append("categoria_id", String(product.value.categoryId));
     formData.append("activo", String(product.value.activo));
     formData.append("permite_modificaciones", String(product.value.permite_modificaciones));
@@ -517,10 +535,10 @@ onBeforeUnmount(() => {
               </span>
               <input
                 id="product-price"
-                v-model.number="product.price"
-                type="number"
-                min="0"
-                step="0.01"
+                :value="product.price"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
                 required
                 :disabled="saving"
                 :aria-invalid="priceInvalid"
@@ -531,6 +549,8 @@ onBeforeUnmount(() => {
                     ? 'border-destructive focus-visible:border-destructive focus-visible:ring-destructive'
                     : 'border-input focus-visible:border-ring focus-visible:ring-ring'
                 "
+                @input="onPriceInput"
+                @blur="onPriceBlur"
               />
             </div>
             <p
@@ -539,7 +559,7 @@ onBeforeUnmount(() => {
               role="alert"
               class="mt-1 text-xs text-destructive"
             >
-              Ingresa un precio igual o mayor a 0.
+              Ingresa un precio igual o mayor a 0 (máximo 2 decimales).
             </p>
           </div>
         </div>

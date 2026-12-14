@@ -41,6 +41,12 @@ import {
   formatearMinutos,
   formatearMonedaMxn,
 } from "@/utils/catalogadorCosteo";
+import {
+  normalizarMontoAlSalir,
+  parsearMontoDosDecimales,
+  redondearMontoDosDecimales,
+  sanitizarMontoDosDecimales,
+} from "@/utils/currencyInput";
 
 interface Props {
   borrador: BorradorCatalogacionEditable | null;
@@ -221,29 +227,92 @@ function leerNumeroOpcional(evento: Event): number | null {
   return Number.isFinite(valor) ? valor : null;
 }
 
-function onInputNumeroProducto(
-  campo: "precio_base_sugerido",
-  evento: Event,
-): void {
-  const valor = leerNumeroInput(evento);
+const precioBaseTexto = ref("");
+const costosComponenteTexto = ref<Record<string, string>>({});
+
+watch(
+  () => props.borrador?.producto.precio_base_sugerido,
+  (nuevo) => {
+    if (nuevo === undefined || nuevo === null) {
+      precioBaseTexto.value = "";
+      return;
+    }
+    const actual = parsearMontoDosDecimales(precioBaseTexto.value);
+    if (actual !== nuevo) {
+      precioBaseTexto.value = String(redondearMontoDosDecimales(nuevo));
+    }
+  },
+  { immediate: true },
+);
+
+watch(
+  () =>
+    (props.borrador?.componentes ?? []).map((c) => `${c._uid}:${c.costo_unitario_estimado}`),
+  () => {
+    const componentes = props.borrador?.componentes ?? [];
+    for (const comp of componentes) {
+      const actual = parsearMontoDosDecimales(costosComponenteTexto.value[comp._uid] ?? "");
+      if (!(comp._uid in costosComponenteTexto.value) || actual !== comp.costo_unitario_estimado) {
+        costosComponenteTexto.value[comp._uid] = String(
+          redondearMontoDosDecimales(comp.costo_unitario_estimado),
+        );
+      }
+    }
+  },
+  { immediate: true },
+);
+
+function onInputPrecioProducto(evento: Event): void {
+  const input = evento.target as HTMLInputElement | null;
+  if (!input) return;
+  const limpio = sanitizarMontoDosDecimales(input.value);
+  if (input.value !== limpio) input.value = limpio;
+  precioBaseTexto.value = limpio;
+  const valor = parsearMontoDosDecimales(limpio);
   if (valor !== null) {
-    emit("actualizarProducto", campo, valor);
+    emit("actualizarProducto", "precio_base_sugerido", valor);
   }
 }
 
-function onBlurNumeroProducto(
-  campo: "precio_base_sugerido",
-  evento: Event,
-): void {
-  const valor = leerNumeroInput(evento);
+function onBlurPrecioProducto(): void {
+  const normalizado = normalizarMontoAlSalir(precioBaseTexto.value);
+  const valor = parsearMontoDosDecimales(normalizado);
   if (valor === null) {
-    emit("actualizarProducto", campo, 0);
+    precioBaseTexto.value = "0";
+    emit("actualizarProducto", "precio_base_sugerido", 0);
+  } else {
+    precioBaseTexto.value = normalizado;
+    emit("actualizarProducto", "precio_base_sugerido", valor);
+  }
+}
+
+function onInputCostoComponente(indice: number, uid: string, evento: Event): void {
+  const input = evento.target as HTMLInputElement | null;
+  if (!input) return;
+  const limpio = sanitizarMontoDosDecimales(input.value);
+  if (input.value !== limpio) input.value = limpio;
+  costosComponenteTexto.value[uid] = limpio;
+  const valor = parsearMontoDosDecimales(limpio);
+  if (valor !== null) {
+    emit("actualizarComponente", indice, "costo_unitario_estimado", valor);
+  }
+}
+
+function onBlurCostoComponente(indice: number, uid: string): void {
+  const normalizado = normalizarMontoAlSalir(costosComponenteTexto.value[uid] ?? "");
+  const valor = parsearMontoDosDecimales(normalizado);
+  if (valor === null) {
+    costosComponenteTexto.value[uid] = "0";
+    emit("actualizarComponente", indice, "costo_unitario_estimado", 0);
+  } else {
+    costosComponenteTexto.value[uid] = normalizado;
+    emit("actualizarComponente", indice, "costo_unitario_estimado", valor);
   }
 }
 
 function onInputNumeroComponente(
   indice: number,
-  campo: "cantidad" | "costo_unitario_estimado",
+  campo: "cantidad",
   evento: Event,
 ): void {
   const valor = leerNumeroInput(evento);
@@ -254,7 +323,7 @@ function onInputNumeroComponente(
 
 function onBlurNumeroComponente(
   indice: number,
-  campo: "cantidad" | "costo_unitario_estimado",
+  campo: "cantidad",
   evento: Event,
 ): void {
   const valor = leerNumeroInput(evento);
@@ -646,27 +715,26 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
                   Aplicar sugerido ({{ formatearMonedaMxn(resumenCosteo.precio_sugerido) }})
                 </button>
               </div>
-              <Input
+              <input
                 id="borrador-precio"
-                type="number"
-                min="0"
-                max="1000000"
-                step="0.01"
-                :model-value="borrador.producto.precio_base_sugerido"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                :value="precioBaseTexto"
                 :aria-invalid="Boolean(erroresCampos['producto.precio_base_sugerido'])"
                 :aria-describedby="
                   erroresCampos['producto.precio_base_sugerido']
                     ? 'err-producto-precio'
                     : 'ayuda-precio-sugerido'
                 "
-                class="tabular-nums"
+                class="border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-9 w-full min-w-0 rounded-md border bg-transparent px-3 py-1 text-base tabular-nums shadow-sm transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
                 :class="
                   erroresCampos['producto.precio_base_sugerido']
                     ? 'border-destructive focus-visible:ring-destructive'
                     : ''
                 "
-                @input="onInputNumeroProducto('precio_base_sugerido', $event)"
-                @blur="onBlurNumeroProducto('precio_base_sugerido', $event)"
+                @input="onInputPrecioProducto($event)"
+                @blur="onBlurPrecioProducto"
               />
               <p
                 v-if="erroresCampos['producto.precio_base_sugerido']"
@@ -846,12 +914,12 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
                   <Label :for="`comp-costo-${comp._uid}`" class="text-xs font-normal text-muted-foreground">
                     Costo unit. (MXN)
                   </Label>
-                  <Input
+                  <input
                     :id="`comp-costo-${comp._uid}`"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    :model-value="comp.costo_unitario_estimado"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    :value="costosComponenteTexto[comp._uid] ?? ''"
                     :aria-invalid="
                       Boolean(erroresCampos[`comp.${comp._uid}.costo_unitario_estimado`])
                     "
@@ -860,14 +928,14 @@ async function onSeleccionarPortada(evento: Event): Promise<void> {
                         ? `err-comp-costo-${comp._uid}`
                         : undefined
                     "
-                    class="h-8 bg-background px-2 text-xs tabular-nums md:text-xs"
+                    class="border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex h-8 w-full min-w-0 rounded-md border bg-background px-2 py-1 text-xs tabular-nums shadow-sm transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-xs"
                     :class="
                       erroresCampos[`comp.${comp._uid}.costo_unitario_estimado`]
                         ? 'border-destructive focus-visible:ring-destructive'
                         : ''
                     "
-                    @input="onInputNumeroComponente(indice, 'costo_unitario_estimado', $event)"
-                    @blur="onBlurNumeroComponente(indice, 'costo_unitario_estimado', $event)"
+                    @input="onInputCostoComponente(indice, comp._uid, $event)"
+                    @blur="onBlurCostoComponente(indice, comp._uid)"
                   />
                   <p
                     v-if="erroresCampos[`comp.${comp._uid}.costo_unitario_estimado`]"

@@ -122,7 +122,7 @@ describe("Product admin policy forms", () => {
     expect(wrapper.text()).toContain("Permite solicitudes de modificación");
     expect(wrapper.text()).toContain("Requiere anticipo");
     await wrapper.find("input").setValue("Piñata Luna");
-    await wrapper.find('input[type="number"]').setValue("450");
+    await wrapper.find('input[inputmode="decimal"]').setValue("450");
     await wrapper.find("select").setValue("1");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
@@ -140,7 +140,7 @@ describe("Product admin policy forms", () => {
     await wrapper.find("#permite-modificaciones").setValue(true);
     await wrapper.find("#requiere-anticipo").setValue(true);
     await wrapper.find("input").setValue("Piñata Luna");
-    await wrapper.find('input[type="number"]').setValue("450");
+    await wrapper.find('input[inputmode="decimal"]').setValue("450");
     await wrapper.find("select").setValue("1");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
@@ -154,7 +154,7 @@ describe("Product admin policy forms", () => {
     await wrapper.find("#permite-modificaciones").setValue(false);
     await wrapper.find("#requiere-anticipo").setValue(false);
     await wrapper.find("input").setValue("Piñata Luna");
-    await wrapper.find('input[type="number"]').setValue("450");
+    await wrapper.find('input[inputmode="decimal"]').setValue("450");
     await wrapper.find("select").setValue("1");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
@@ -208,12 +208,15 @@ describe("Product admin policy forms", () => {
     expect(wrapper.find('label[for="product-name"]').exists()).toBe(true);
     expect(wrapper.find("#product-name").exists()).toBe(true);
     expect(wrapper.find('label[for="product-price"]').exists()).toBe(true);
-    expect(wrapper.get("#product-price").attributes("min")).toBe("0");
+    expect(wrapper.get("#product-price").attributes("inputmode")).toBe("decimal");
     expect(wrapper.find('label[for="product-description"]').exists()).toBe(true);
     expect(wrapper.find('label[for="product-category"]').exists()).toBe(true);
     expect(wrapper.get("#product-category-error").text()).toContain("Fallo de red");
 
     await wrapper.get("#product-price").setValue("-10");
+    expect((wrapper.get("#product-price").element as HTMLInputElement).value).toBe("10");
+
+    await wrapper.get("#product-price").setValue("");
     await wrapper.get("form").trigger("submit");
     await flushPromises();
     expect(updateProductWithImages).not.toHaveBeenCalled();

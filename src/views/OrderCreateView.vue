@@ -10,6 +10,12 @@ import { useLoadingButton } from "@/composables/useLoadingButton";
 import { LoadingButton } from "@/components/ui/loading-button";
 import type { ClienteListItemDto, CreateOrderDto } from "@/types/orders/createOrderDto";
 import type { ProductDto } from "@/types/products/ProductDto";
+import {
+  esMontoValidoDosDecimales,
+  normalizarMontoAlSalir,
+  parsearMontoDosDecimales,
+  sanitizarMontoDosDecimales,
+} from "@/utils/currencyInput";
 
 const route = useRoute();
 const router = useRouter();
@@ -89,9 +95,57 @@ const nombrePedido = ref("");
 const nombreEditadoManualmente = ref(false);
 const fechaEntrega = ref("");
 const estado = ref("CONFIRMADO");
-const anticipoPagado = ref(0);
+const anticipoPagado = ref<number | string>(0);
 const notasAdmin = ref("");
-const precioFinalManual = ref<number | null>(null);
+const precioFinalManual = ref<string>("");
+const preciosLineaTexto = ref<Record<string, string>>({});
+
+const onAnticipoInput = (event: Event) => {
+  const input = event.target as HTMLInputElement | null;
+  if (!input) return;
+  const limpio = sanitizarMontoDosDecimales(input.value);
+  if (input.value !== limpio) input.value = limpio;
+  anticipoPagado.value = limpio;
+};
+
+const onAnticipoBlur = () => {
+  const normalizado = normalizarMontoAlSalir(anticipoPagado.value);
+  anticipoPagado.value = normalizado === "" ? "0" : normalizado;
+};
+
+const onPrecioFinalManualInput = (event: Event) => {
+  const input = event.target as HTMLInputElement | null;
+  if (!input) return;
+  const limpio = sanitizarMontoDosDecimales(input.value);
+  if (input.value !== limpio) input.value = limpio;
+  precioFinalManual.value = limpio;
+};
+
+const onPrecioFinalManualBlur = () => {
+  precioFinalManual.value = normalizarMontoAlSalir(precioFinalManual.value);
+};
+
+const getPrecioLineaTexto = (item: (typeof productos.value)[number]): string => {
+  if (item.uid in preciosLineaTexto.value) return preciosLineaTexto.value[item.uid];
+  return item.precio_fijado_admin !== null && item.precio_fijado_admin !== undefined
+    ? String(item.precio_fijado_admin)
+    : "";
+};
+
+const onPrecioLineaInput = (item: (typeof productos.value)[number], event: Event) => {
+  const input = event.target as HTMLInputElement | null;
+  if (!input) return;
+  const limpio = sanitizarMontoDosDecimales(input.value);
+  if (input.value !== limpio) input.value = limpio;
+  preciosLineaTexto.value[item.uid] = limpio;
+  item.precio_fijado_admin = parsearMontoDosDecimales(limpio);
+};
+
+const onPrecioLineaBlur = (item: (typeof productos.value)[number]) => {
+  const normalizado = normalizarMontoAlSalir(getPrecioLineaTexto(item));
+  preciosLineaTexto.value[item.uid] = normalizado;
+  item.precio_fijado_admin = parsearMontoDosDecimales(normalizado);
+};
 
 // Nombre por defecto: "<primer producto> - <primera palabra del cliente>"
 // (p. ej. "Piñata - Rios"). Se mantiene sincronizado hasta que el admin lo edita.
@@ -217,16 +271,36 @@ const submitOrder = async () => {
     validationError.value = "Todos los productos deben tener una descripción.";
     return;
   }
+  const anticipoTexto = String(anticipoPagado.value).trim();
+  if (anticipoTexto !== "" && !esMontoValidoDosDecimales(anticipoTexto)) {
+    validationError.value = "El anticipo pagado debe ser mayor o igual a 0 con máximo 2 decimales.";
+    return;
+  }
+  const precioFinalTexto = precioFinalManual.value.trim();
+  if (precioFinalTexto !== "" && !esMontoValidoDosDecimales(precioFinalTexto)) {
+    validationError.value =
+      "El precio final total debe ser mayor o igual a 0 con máximo 2 decimales.";
+    return;
+  }
+  if (
+    productos.value.some(
+      (item) =>
+        item.precio_fijado_admin !== null && !esMontoValidoDosDecimales(item.precio_fijado_admin),
+    )
+  ) {
+    validationError.value =
+      "El precio fijado de cada producto debe ser mayor o igual a 0 con máximo 2 decimales.";
+    return;
+  }
 
   await execute(async () => {
     const payload: CreateOrderDto = {
       nombre: nombrePedido.value.trim() || nombrePedidoSugerido.value || undefined,
       fecha_entrega_acordada: fechaEntrega.value,
       estado: estado.value,
-      anticipo_pagado: anticipoPagado.value || 0,
+      anticipo_pagado: anticipoTexto === "" ? 0 : Number(anticipoTexto),
       notas_admin: notasAdmin.value.trim() || undefined,
-      precio_final_total:
-        typeof precioFinalManual.value === "number" ? precioFinalManual.value : undefined,
+      precio_final_total: precioFinalTexto !== "" ? Number(precioFinalTexto) : undefined,
       productos: buildProductosPayload(),
     };
 
@@ -423,11 +497,14 @@ onMounted(cargarProductoInicial);
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Anticipo pagado</label>
               <input
-                v-model.number="anticipoPagado"
-                type="number"
-                min="0"
-                step="0.01"
-                class="w-full border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                :value="anticipoPagado"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="0.00"
+                class="w-full border border-gray-300 rounded-md p-2 tabular-nums focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                @input="onAnticipoInput"
+                @blur="onAnticipoBlur"
               />
             </div>
             <div>
@@ -438,12 +515,14 @@ onMounted(cargarProductoInicial);
                 </span>
               </label>
               <input
-                v-model.number="precioFinalManual"
-                type="number"
-                min="0"
-                step="0.01"
+                :value="precioFinalManual"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
                 :placeholder="String(precioTotalSugerido)"
-                class="w-full border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                class="w-full border border-gray-300 rounded-md p-2 tabular-nums focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                @input="onPrecioFinalManualInput"
+                @blur="onPrecioFinalManualBlur"
               />
             </div>
           </div>
@@ -568,11 +647,14 @@ onMounted(cargarProductoInicial);
               <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Precio fijado</label>
                 <input
-                  v-model.number="item.precio_fijado_admin"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  class="w-full border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  :value="getPrecioLineaTexto(item)"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder="0.00"
+                  class="w-full border border-gray-300 rounded-md p-2 tabular-nums focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  @input="onPrecioLineaInput(item, $event)"
+                  @blur="onPrecioLineaBlur(item)"
                 />
               </div>
               <div>

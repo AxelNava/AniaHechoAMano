@@ -10,6 +10,11 @@ import { useComponentsStore } from "@/stores/componentsStore";
 import { storeToRefs } from "pinia";
 import { toast } from "vue-sonner";
 import type { ProductImageItem } from "@/types/products/ProductDto";
+import {
+  esMontoValidoDosDecimales,
+  normalizarMontoAlSalir,
+  sanitizarMontoDosDecimales,
+} from "@/utils/currencyInput";
 
 const router = useRouter();
 const categoriesStore = useCategoriesStore();
@@ -20,11 +25,25 @@ const { components: availableComponents } = storeToRefs(componentsStore);
 const product = ref({
   name: "",
   description: "",
-  price: 0,
+  price: 0 as number | string,
   categoryId: null as number | null,
   permite_modificaciones: false,
   requiere_anticipo: false,
 });
+
+const onPriceInput = (event: Event) => {
+  const input = event.target as HTMLInputElement | null;
+  if (!input) return;
+  const limpio = sanitizarMontoDosDecimales(input.value);
+  if (input.value !== limpio) {
+    input.value = limpio;
+  }
+  product.value.price = limpio;
+};
+
+const onPriceBlur = () => {
+  product.value.price = normalizarMontoAlSalir(product.value.price);
+};
 const productImages = ref<ProductImageItem[]>([]);
 const productApi = new ProductApi();
 const categoriesApi = new CategoriesApi();
@@ -144,6 +163,12 @@ const submitProduct = async () => {
       return;
     }
 
+    if (!esMontoValidoDosDecimales(product.value.price)) {
+      error.value = "Ingresa un precio válido (≥ 0, máximo 2 decimales).";
+      loading.value = false;
+      return;
+    }
+
     const validComponents = productComponents.value
       .filter((c) => c.componente_id !== null && c.cantidad > 0)
       .map((c) => ({ componente_id: c.componente_id as number, cantidad: c.cantidad }));
@@ -228,12 +253,15 @@ onMounted(fetchData);
         <div class="relative">
           <span class="absolute left-3 top-2 text-gray-500">$</span>
           <input
-            type="number"
-            step="0.01"
-            v-model="product.price"
+            :value="product.price"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
             required
-            class="w-full border border-gray-300 rounded-md p-2 pl-7 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            class="w-full border border-gray-300 rounded-md p-2 pl-7 tabular-nums focus:ring-2 focus:ring-blue-500 focus:outline-none"
             placeholder="0.00"
+            @input="onPriceInput"
+            @blur="onPriceBlur"
           />
         </div>
       </div>
