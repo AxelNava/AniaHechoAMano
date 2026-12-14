@@ -12,6 +12,7 @@ export interface AgendaConfigDto {
   id: number;
   capacidad_minutos_dia: number;
   dias_anticipacion_min: number;
+  horas_anticipacion_min: number;
   activo: boolean;
   updated_at: string;
 }
@@ -61,6 +62,15 @@ export interface BloqueosQueryDto {
   hasta?: string;
 }
 
+export interface BorradorCatalogacionDto {
+  mensaje_asistente?: string;
+  transcripcion_audio?: string | null;
+  producto: ProductoBorradorDto;
+  componentes: Array<ComponenteBorradorDto>;
+  resumen_costeo: ResumenCosteoBorradorDto;
+  metricas_ia?: MetricasIaBorradorDto;
+}
+
 export interface ClienteAfectadoDto {
   id: number;
   nombre: string;
@@ -105,6 +115,20 @@ export interface ComponenteActualDto {
   minutos_unitarios_actuales: number;
 }
 
+export interface ComponenteBorradorDto {
+  componente_existente_id?: number | null;
+  tipo: TipoComponenteCatalogacion;
+  nombre: string;
+  unidad_medida: string;
+  cantidad: number;
+  costo_unitario_estimado: number;
+  proveedor_sugerido?: string | null;
+  como_se_consigue?: string | null;
+  requiere_pedido_previo: boolean;
+  tipo_tiempo?: TipoTiempoCatalogacion | null;
+  minutos_estimados?: number | null;
+}
+
 export interface ComponenteDto {
   tipo: unknown;
   nombre: string;
@@ -120,6 +144,13 @@ export interface ComponenteProductoDto {
   cantidad: number;
 }
 
+export interface ConfirmarCatalogacionDto {
+  producto: ProductoBorradorDto;
+  componentes: Array<ComponenteBorradorDto>;
+  imagen_url?: string;
+  imagen_alt?: string;
+}
+
 export interface ConfirmarPedidoDto {
   fecha_entrega_acordada?: string;
 }
@@ -127,6 +158,44 @@ export interface ConfirmarPedidoDto {
 export interface ContactoConfigDto {
   facebook_page_url: string;
   messenger_url_template: string;
+}
+
+export interface ConversacionActivaDto {
+  conversacion_id: string | null;
+  estado: unknown | null;
+  mensajes: Array<MensajeHistorialDto>;
+}
+
+export interface ConversacionAdminDetalleDto {
+  id: string;
+  cliente_id: number;
+  cliente_nombre: string;
+  cliente_telefono: string | null;
+  estado: unknown;
+  iniciado_en: string;
+  cerrado_en: string | null;
+  mensajes: Array<MensajeHistorialDto>;
+}
+
+export interface ConversacionAdminResumenDto {
+  id: string;
+  cliente_id: number;
+  cliente_nombre: string;
+  estado: unknown;
+  iniciado_en: string;
+  ultimo_mensaje: string | null;
+  ultimo_mensaje_en: string | null;
+}
+
+export interface ConversacionClienteResumenDto {
+  id: string;
+  estado: unknown;
+  titulo: string;
+  iniciado_en: string;
+  cerrado_en: string | null;
+  ultimo_mensaje: string | null;
+  ultimo_mensaje_en: string | null;
+  total_mensajes: number;
 }
 
 export interface CotizarLineaDto {
@@ -138,6 +207,15 @@ export interface CotizarLineaDto {
 export interface CotizarPedidoDto {
   fecha_entrega_acordada: string;
   lineas: Array<CotizarLineaDto>;
+}
+
+export interface CrearSolicitudDesdeChatDto {
+  conversacion_id: string;
+  producto_id: number;
+  descripcion_cliente: string;
+  fecha_entrega_solicitada?: string;
+  notas_sustitucion?: string;
+  foto_referencia_url?: string;
 }
 
 export interface CreateBloqueoDto {
@@ -229,6 +307,9 @@ export interface DiaDisponibilidadDto {
   fecha: string;
   disponible: boolean;
   motivos: Array<string>;
+  minutos_ocupados: number;
+  porcentaje_ocupacion: number;
+  ocupado: boolean;
 }
 
 export interface DiasDisponibilidadResponseDto {
@@ -236,6 +317,7 @@ export interface DiasDisponibilidadResponseDto {
   hasta: string;
   min_fecha: string;
   dias_anticipacion_min: number;
+  horas_anticipacion_min: number;
   capacidad_minutos_dia: number;
   dias: Array<DiaDisponibilidadDto>;
 }
@@ -250,11 +332,30 @@ export interface DisponibilidadResponseDto {
   disponible: boolean;
   motivos: Array<string>;
   sugerencias: Array<string>;
+  minutos_ocupados: number;
+  porcentaje_ocupacion: number;
+  ocupado: boolean;
+}
+
+export interface EnviarMensajeBotDto {
+  mensaje?: string;
+  imagen?: string;
+  conversacion_id?: string;
 }
 
 export interface EvaluarDisponibilidadDto {
   fecha: string;
   minutos_estimados?: number;
+}
+
+export interface GenerarBorradorCatalogacionDto {
+  imagen?: string;
+  descripcion?: string;
+  audio?: string;
+  instrucciones_admin?: string;
+  categoria_id?: number;
+  borrador_actual?: BorradorCatalogacionDto;
+  historial?: Array<MensajeHistorialCatalogadorDto>;
 }
 
 export interface ImpactoBloqueoDto {
@@ -302,6 +403,33 @@ export interface MarcarContactadoDto {
   contactado: boolean;
 }
 
+export interface MensajeHistorialCatalogadorDto {
+  rol: "user" | "model";
+  texto: string;
+}
+
+export interface MensajeHistorialDto {
+  id: number;
+  rol: unknown;
+  texto: string;
+  derivo_a_asesor: boolean;
+  creado_en: string;
+}
+
+export interface MetricasIaBorradorDto {
+  proveedor: string;
+  modelo: string;
+  tokens_entrada: number;
+  tokens_salida: number;
+  tokens_cache: number;
+  tokens_razonamiento: number;
+  tokens_total: number;
+  latencia_ms: number;
+  costo_estimado_usd?: number | null;
+}
+
+export type MotivoSinRango = "SIN_ANALOGOS" | "ANALOGOS_INSUFICIENTES" | "SIN_DATOS_DE_PRECIO";
+
 export type OrigenBloqueoAgenda = "MANUAL" | "EMERGENCIA";
 
 export type OrigenProductoPedido = unknown;
@@ -316,6 +444,17 @@ export interface PaginationMetaDto {
   limit: number;
   total: number;
   total_pages: number;
+}
+
+export interface PagoRegistradoDto {
+  id: number;
+  pedido_id: number;
+  monto: number;
+  medio: unknown;
+  referencia: string | null;
+  es_anticipo: boolean;
+  notas: string | null;
+  registrado_en: string;
 }
 
 export interface PedidoAfectadoDto {
@@ -439,6 +578,17 @@ export interface ProductListQueryDto {
   sort?: string;
 }
 
+export interface ProductoBorradorDto {
+  nombre: string;
+  descripcion: string;
+  categoria_id_sugerida?: number | null;
+  categoria_nombre_sugerida?: string | null;
+  margen_ganancia_porcentaje_sugerido?: number | null;
+  precio_base_sugerido: number;
+  permite_modificaciones: boolean;
+  requiere_anticipo: boolean;
+}
+
 export interface ProductoInfoPedidoDto {
   id: number;
   nombre: string;
@@ -461,16 +611,93 @@ export interface ProductoOpcionesPedidoPublicoDto {
   requiere_anticipo: boolean;
 }
 
+export interface RangoNoDisponible {
+  disponible: false;
+  motivo: MotivoSinRango;
+  analogos_encontrados: number;
+  accion: "DERIVAR_A_ASESOR";
+}
+
+export interface RangoPrecio {
+  disponible: true;
+  precio_minimo: number;
+  precio_maximo: number;
+  moneda: "MXN";
+  aproximado: true;
+  fuente: "producto" | "margen" | "analogos";
+  analogos_usados: number;
+}
+
+export interface RegistrarPagoDto {
+  monto: number;
+  medio: unknown;
+  referencia?: string;
+  es_anticipo?: boolean;
+  notas?: string;
+}
+
 export interface ResolverAfectadoDto {
   resolucion: unknown;
   nueva_fecha?: string;
 }
 
+export interface RespuestaMensajeBotDto {
+  conversacion_id: string;
+  estado_conversacion: unknown;
+  mensaje: string;
+  rango?: ResultadoRango;
+  herramientas_usadas: Array<string>;
+  derivar_a_asesor: boolean;
+}
+
+export interface ResultadoConfirmacionCatalogacionDto {
+  producto_id: number;
+  producto_nombre: string;
+  componentes_creados: number;
+  componentes_reutilizados: number;
+  total_componentes: number;
+  imagen_registrada: boolean;
+}
+
+export type ResultadoRango = RangoPrecio | RangoNoDisponible;
+
+export interface ResultadoRegistroPagoDto {
+  pago: PagoRegistradoDto;
+  estado_pedido: unknown | null;
+  anticipo_pagado: number;
+  monto_anticipo_requerido: number;
+  confirmado_automaticamente: boolean;
+}
+
+export interface ResumenCosteoBorradorDto {
+  costo_total_estimado: number;
+  minutos_totales_estimados: number;
+  margen_aplicado_porcentaje: number;
+  precio_sugerido: number;
+  advertencias: Array<string>;
+}
+
+export interface ResumenPagosPedidoDto {
+  pedido_id: number;
+  estado_pedido: unknown | null;
+  precio_final_total: number;
+  requiere_anticipo: boolean;
+  monto_anticipo_requerido: number;
+  anticipo_pagado: number;
+  saldo_anticipo_pendiente: number;
+  pagos: Array<PagoRegistradoDto>;
+}
+
 export type TipoBloqueoVista = unknown | "EMERGENCIA";
+
+export type TipoComponenteCatalogacion = unknown;
+
+export type TipoTiempoCatalogacion = unknown;
 
 export interface UpdateAgendaConfigDto {
   capacidad_minutos_dia?: number;
   dias_anticipacion_min?: number;
+  horas_anticipacion_min?: number;
   activo?: boolean;
 }
 

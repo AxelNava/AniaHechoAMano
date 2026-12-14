@@ -88,6 +88,51 @@ export function detalle(params: { path: { id: number } }): Promise<BackendContra
   });
 }
 
+export function listarConversacionesAdmin(params: { query?: { estado?: unknown; } } = {}): Promise<Array<BackendContract.ConversacionAdminResumenDto>> {
+  const path = "/bot/admin/conversaciones";
+  const query = toQueryString(params.query as unknown as Record<string, unknown>);
+  return request<Array<BackendContract.ConversacionAdminResumenDto>>(`${path}${query}`, {
+    method: "GET",
+    auth: "required"
+  });
+}
+
+export function obtenerConversacionAdmin(params: { path: { conversacionId: string } }): Promise<BackendContract.ConversacionAdminDetalleDto> {
+  const path = replacePathParameters("/bot/admin/conversaciones/:conversacionId", params.path);
+  const query = "";
+  return request<BackendContract.ConversacionAdminDetalleDto>(`${path}${query}`, {
+    method: "GET",
+    auth: "required"
+  });
+}
+
+export function obtenerConversacionActiva(): Promise<BackendContract.ConversacionActivaDto> {
+  const path = "/bot/conversacion-activa";
+  const query = "";
+  return request<BackendContract.ConversacionActivaDto>(`${path}${query}`, {
+    method: "GET",
+    auth: "required"
+  });
+}
+
+export function listarConversacionesCliente(): Promise<Array<BackendContract.ConversacionClienteResumenDto>> {
+  const path = "/bot/conversaciones";
+  const query = "";
+  return request<Array<BackendContract.ConversacionClienteResumenDto>>(`${path}${query}`, {
+    method: "GET",
+    auth: "required"
+  });
+}
+
+export function obtenerConversacionCliente(params: { path: { conversacionId: string } }): Promise<BackendContract.ConversacionActivaDto> {
+  const path = replacePathParameters("/bot/conversaciones/:conversacionId", params.path);
+  const query = "";
+  return request<BackendContract.ConversacionActivaDto>(`${path}${query}`, {
+    method: "GET",
+    auth: "required"
+  });
+}
+
 export function getCategories(): Promise<Array<unknown>> {
   const path = "/categories";
   const query = "";
@@ -137,6 +182,15 @@ export function getPedidoById(params: { path: { pedidoId: number } }): Promise<B
   const path = replacePathParameters("/pedidos/:pedidoId", params.path);
   const query = "";
   return request<BackendContract.PedidoDetalleDto>(`${path}${query}`, {
+    method: "GET",
+    auth: "required"
+  });
+}
+
+export function listarPagos(params: { path: { pedidoId: number } }): Promise<BackendContract.ResumenPagosPedidoDto> {
+  const path = replacePathParameters("/pedidos/:pedidoId/pagos", params.path);
+  const query = "";
+  return request<BackendContract.ResumenPagosPedidoDto>(`${path}${query}`, {
     method: "GET",
     auth: "required"
   });
@@ -262,6 +316,15 @@ export function marcarContactado(params: { path: { id: number; afectadoId: numbe
   });
 }
 
+export function cerrarConversacionAdmin(params: { path: { conversacionId: string } }): Promise<{ id: string; estado: unknown; }> {
+  const path = replacePathParameters("/bot/admin/conversaciones/:conversacionId/cerrar", params.path);
+  const query = "";
+  return request<{ id: string; estado: unknown; }>(`${path}${query}`, {
+    method: "PATCH",
+    auth: "required"
+  });
+}
+
 export function updateProduct(params: { path: { id: number }; body: FormData }): Promise<BackendContract.ProductDto> {
   const path = replacePathParameters("/productos/:id", params.path);
   const query = "";
@@ -277,6 +340,26 @@ export function updateComponente(params: { path: { id: number }; body: BackendCo
   const query = "";
   return request<unknown>(`${path}${query}`, {
     method: "PATCH",
+    auth: "required",
+    body: params.body
+  });
+}
+
+export function generarBorrador(params: { body: BackendContract.GenerarBorradorCatalogacionDto }): Promise<BackendContract.BorradorCatalogacionDto> {
+  const path = "/admin/catalogador/borrador";
+  const query = "";
+  return request<BackendContract.BorradorCatalogacionDto>(`${path}${query}`, {
+    method: "POST",
+    auth: "required",
+    body: params.body
+  });
+}
+
+export function confirmarBorrador(params: { body: BackendContract.ConfirmarCatalogacionDto }): Promise<BackendContract.ResultadoConfirmacionCatalogacionDto> {
+  const path = "/admin/catalogador/confirmar";
+  const query = "";
+  return request<BackendContract.ResultadoConfirmacionCatalogacionDto>(`${path}${query}`, {
+    method: "POST",
     auth: "required",
     body: params.body
   });
@@ -318,6 +401,35 @@ export function retirar(params: { path: { id: number } }): Promise<BackendContra
   return request<BackendContract.BloqueoEmergenciaDetalleDto>(`${path}${query}`, {
     method: "POST",
     auth: "required"
+  });
+}
+
+export function iniciarNuevaConversacion(): Promise<BackendContract.ConversacionActivaDto> {
+  const path = "/bot/conversaciones/nueva";
+  const query = "";
+  return request<BackendContract.ConversacionActivaDto>(`${path}${query}`, {
+    method: "POST",
+    auth: "required"
+  });
+}
+
+export function enviarMensaje(params: { body: BackendContract.EnviarMensajeBotDto }): Promise<BackendContract.RespuestaMensajeBotDto> {
+  const path = "/bot/mensajes";
+  const query = "";
+  return request<BackendContract.RespuestaMensajeBotDto>(`${path}${query}`, {
+    method: "POST",
+    auth: "required",
+    body: params.body
+  });
+}
+
+export function crearSolicitudDesdeChat(params: { body: BackendContract.CrearSolicitudDesdeChatDto }): Promise<BackendContract.PedidoDetalleDto> {
+  const path = "/bot/solicitudes";
+  const query = "";
+  return request<BackendContract.PedidoDetalleDto>(`${path}${query}`, {
+    method: "POST",
+    auth: "required",
+    body: params.body
   });
 }
 
@@ -365,6 +477,16 @@ export function cotizar(params: { path: { pedidoId: number }; body: BackendContr
   const path = replacePathParameters("/pedidos/:pedidoId/cotizar", params.path);
   const query = "";
   return request<BackendContract.PedidoDetalleDto>(`${path}${query}`, {
+    method: "POST",
+    auth: "required",
+    body: params.body
+  });
+}
+
+export function registrar(params: { path: { pedidoId: number }; body: BackendContract.RegistrarPagoDto }): Promise<BackendContract.ResultadoRegistroPagoDto> {
+  const path = replacePathParameters("/pedidos/:pedidoId/pagos", params.path);
+  const query = "";
+  return request<BackendContract.ResultadoRegistroPagoDto>(`${path}${query}`, {
     method: "POST",
     auth: "required",
     body: params.body

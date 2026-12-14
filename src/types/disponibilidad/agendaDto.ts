@@ -17,6 +17,7 @@ export interface AgendaConfigDto {
   id: number;
   capacidad_minutos_dia: number;
   dias_anticipacion_min: number;
+  horas_anticipacion_min: number;
   activo: boolean;
   updated_at: string;
 }
@@ -28,6 +29,7 @@ export interface AgendaConfigDto {
 export interface UpdateAgendaConfigDto {
   capacidad_minutos_dia?: number;
   dias_anticipacion_min?: number;
+  horas_anticipacion_min?: number;
   activo?: boolean;
 }
 

@@ -243,25 +243,36 @@ onMounted(() => {
 });
 </script>
 <template>
-  <div class="text-text-page mx-auto max-w-5xl space-y-6 p-6">
-    <RouterLink to="/admin/agenda" class="text-sm text-gray-500 hover:text-gray-800">
+  <div class="text-foreground mx-auto max-w-5xl space-y-6 p-6">
+    <RouterLink
+      to="/admin/agenda"
+      class="text-muted-foreground hover:text-foreground inline-block text-sm transition-colors"
+    >
       ← Volver a la agenda
     </RouterLink>
-    <div v-if="emergenciaId === null" class="rounded-md bg-red-100 p-4 text-red-700" role="alert">
+    <div
+      v-if="emergenciaId === null"
+      class="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-4 text-sm"
+      role="alert"
+    >
       El identificador de la emergencia no es válido.
     </div>
     <div
       v-else-if="cargandoDetalle || !cargaIniciada"
-      class="py-12 text-center text-gray-500"
+      class="text-muted-foreground py-12 text-center"
       role="status"
     >
       Cargando emergencia...
     </div>
-    <div v-else-if="!detalle" class="rounded-md bg-red-100 p-4 text-red-700" role="alert">
+    <div
+      v-else-if="!detalle"
+      class="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-4 text-sm"
+      role="alert"
+    >
       No se encontró la emergencia.
     </div>
     <div v-else class="space-y-6">
-      <section class="rounded-lg bg-white p-6 shadow ring-1 ring-secondary dark:bg-gray-900">
+      <section class="border-border bg-card rounded-xl border p-6">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 class="text-2xl font-bold">Detalle de emergencia</h1>
@@ -272,10 +283,10 @@ onMounted(() => {
           <div class="flex flex-wrap items-center gap-2">
             <span
               :class="[
-                'rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset',
+                'rounded-full border px-2.5 py-1 text-xs font-medium',
                 detalle.activo
-                  ? 'bg-green-100 text-green-800 ring-green-600/20'
-                  : 'bg-gray-100 text-gray-800 ring-gray-600/20',
+                  ? 'border-destructive/30 bg-destructive/15 text-destructive'
+                  : 'border-border bg-muted text-muted-foreground',
               ]"
             >
               {{ detalle.activo ? "Activa" : "Retirada" }}
@@ -294,38 +305,38 @@ onMounted(() => {
         <p v-if="detalle.motivo" class="mt-4 text-sm">
           <span class="font-medium">Motivo:</span> {{ detalle.motivo }}
         </p>
-        <p v-else class="text-text-page2 mt-4 text-sm">Sin motivo indicado.</p>
+        <p v-else class="text-muted-foreground mt-4 text-sm">Sin motivo indicado.</p>
         <dl class="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt class="text-text-page2">Creada</dt>
+            <dt class="text-muted-foreground">Creada</dt>
             <dd class="font-medium">{{ formatDate(detalle.creado_en) }}</dd>
           </div>
           <div>
-            <dt class="text-text-page2">Retirada</dt>
+            <dt class="text-muted-foreground">Retirada</dt>
             <dd class="font-medium">
               {{ detalle.retirado_en ? formatDate(detalle.retirado_en) : "No retirada" }}
             </dd>
           </div>
         </dl>
       </section>
-      <section class="rounded-lg bg-white p-6 shadow ring-1 ring-secondary dark:bg-gray-900">
+      <section class="border-border bg-card rounded-xl border p-6">
         <h2 class="mb-3 text-lg font-semibold">Resumen</h2>
-        <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+        <dl class="grid grid-cols-1 gap-3 text-sm tabular-nums sm:grid-cols-3">
           <div>
-            <dt class="text-text-page2">Total afectados</dt>
+            <dt class="text-muted-foreground">Total afectados</dt>
             <dd class="text-lg font-semibold">{{ detalle.total_afectados }}</dd>
           </div>
           <div>
-            <dt class="text-text-page2">Pendientes de contacto</dt>
+            <dt class="text-muted-foreground">Pendientes de contacto</dt>
             <dd class="text-lg font-semibold">{{ detalle.pendientes_contacto }}</dd>
           </div>
           <div>
-            <dt class="text-text-page2">Pendientes de resolución</dt>
+            <dt class="text-muted-foreground">Pendientes de resolución</dt>
             <dd class="text-lg font-semibold">{{ detalle.pendientes_resolucion }}</dd>
           </div>
         </dl>
       </section>
-      <section class="rounded-lg bg-white p-6 shadow ring-1 ring-secondary dark:bg-gray-900">
+      <section class="border-border bg-card rounded-xl border p-6">
         <h2 class="mb-3 text-lg font-semibold">Días afectados</h2>
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
@@ -333,7 +344,7 @@ onMounted(() => {
             <ul v-if="detalle.dias_bloqueados.length" class="mt-2 list-disc pl-5 text-sm capitalize">
               <li v-for="dia in detalle.dias_bloqueados" :key="dia">{{ formatDiaISO(dia) }}</li>
             </ul>
-            <p v-else class="text-text-page2 mt-2 text-sm">No hay días bloqueados.</p>
+            <p v-else class="text-muted-foreground mt-2 text-sm">No hay días bloqueados.</p>
           </div>
           <div>
             <h3 class="text-sm font-medium">Días con bloqueo manual</h3>
@@ -345,25 +356,25 @@ onMounted(() => {
                 {{ formatDiaISO(dia) }}
               </li>
             </ul>
-            <p v-else class="text-text-page2 mt-2 text-sm">No hay coincidencias manuales.</p>
+            <p v-else class="text-muted-foreground mt-2 text-sm">No hay coincidencias manuales.</p>
           </div>
         </div>
       </section>
-      <section class="rounded-lg bg-white p-6 shadow ring-1 ring-secondary dark:bg-gray-900">
+      <section class="border-border bg-card rounded-xl border p-6">
         <h2 class="mb-3 text-lg font-semibold">Pedidos afectados</h2>
-        <p v-if="detalle.afectados.length === 0" class="text-text-page2 text-sm">
+        <p v-if="detalle.afectados.length === 0" class="text-muted-foreground text-sm">
           No hay pedidos afectados.
         </p>
         <div v-else class="space-y-3">
           <article
             v-for="afectado in detalle.afectados"
             :key="afectado.id"
-            class="rounded-md border border-gray-200 p-4 dark:border-gray-700"
+            class="border-border rounded-lg border p-4"
           >
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 class="font-semibold">{{ afectado.cliente.nombre }}</h3>
-                <p class="text-text-page2 text-sm">
+                <p class="text-muted-foreground text-sm">
                   <span class="font-medium">Contacto:</span> {{ contactoCliente(afectado) }}
                 </p>
               </div>
@@ -387,27 +398,27 @@ onMounted(() => {
             </div>
             <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
               <div>
-                <dt class="text-text-page2">Pedido</dt>
+                <dt class="text-muted-foreground">Pedido</dt>
                 <dd class="font-medium">
                   <RouterLink
                     :to="{
                       name: 'admin-order-detail',
                       params: { pedidoId: afectado.pedido_id },
                     }"
-                    class="text-primary hover:underline"
+                    class="text-foreground underline underline-offset-2 hover:opacity-80"
                   >
                     {{ afectado.referencia_publica ?? `#${afectado.pedido_id}` }}
                   </RouterLink>
                 </dd>
               </div>
               <div>
-                <dt class="text-text-page2">Fecha de entrega original</dt>
+                <dt class="text-muted-foreground">Fecha de entrega original</dt>
                 <dd class="font-medium capitalize">
                   {{ formatDiaISO(afectado.fecha_entrega_original.slice(0, 10)) }}
                 </dd>
               </div>
               <div>
-                <dt class="text-text-page2">Estado del pedido</dt>
+                <dt class="text-muted-foreground">Estado del pedido</dt>
                 <dd>
                   <span
                     :class="[

@@ -103,4 +103,18 @@ describe("useDisponibilidad", () => {
     await settle();
     expect(getDias).toHaveBeenNthCalledWith(4, "2026-09-01", "2026-09-30", 90);
   });
+
+  it("expone errorMes cuando falla getDias y lo limpia al recargar con éxito", async () => {
+    getDias
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValueOnce(respuesta([dia("2026-08-18", true)]));
+
+    const disponibilidad = useDisponibilidad(30);
+    await settle();
+
+    expect(disponibilidad.errorMes.value).toContain("No pudimos cargar");
+    await disponibilidad.recargar();
+    expect(disponibilidad.errorMes.value).toBe("");
+    expect(disponibilidad.diasDisponibles.value).toEqual(["2026-08-18"]);
+  });
 });

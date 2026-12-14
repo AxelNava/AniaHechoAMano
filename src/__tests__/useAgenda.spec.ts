@@ -7,6 +7,7 @@ const {
   getBloqueos,
   getConfig,
   getImpactoBloqueo,
+  updateConfig,
   toastError,
   toastSuccess,
 } = vi.hoisted(() => ({
@@ -15,6 +16,7 @@ const {
   getBloqueos: vi.fn(),
   getConfig: vi.fn(),
   getImpactoBloqueo: vi.fn(),
+  updateConfig: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
 }));
@@ -26,7 +28,7 @@ vi.mock("@/services/disponibilidad/disponibilidadApi", () => ({
     getBloqueos,
     getConfig,
     getImpactoBloqueo,
-    updateConfig: vi.fn(),
+    updateConfig,
   },
 }));
 
@@ -178,5 +180,56 @@ describe("useAgenda", () => {
     expect(agenda.impactoBloqueo.value).toBeNull();
     expect(agenda.errorImpactoBloqueo.value).toBe("Servicio no disponible");
     expect(agenda.cargandoImpactoBloqueo.value).toBe(false);
+  });
+
+  it("expone emergenciaBloqueoPorFecha y captura errores de carga inicial", async () => {
+    const emergencia = crearBloqueo({
+      id: 11,
+      fecha: "2026-08-25",
+      tipo: "EMERGENCIA",
+      origen: "EMERGENCIA",
+      emergencia_id: 5,
+      eliminable_individualmente: false,
+    });
+    getConfig.mockRejectedValueOnce(new Error("Fallo de config"));
+    getBloqueos.mockResolvedValueOnce([emergencia]);
+    const agenda = useAgenda();
+
+    await agenda.cargarTodo();
+
+    expect(agenda.errorConfig.value).toBe("Fallo de config");
+    expect(agenda.errorBloqueos.value).toBe("");
+    expect(agenda.emergenciaBloqueoPorFecha.value.get("2026-08-25")).toEqual(emergencia);
+    expect(agenda.bloqueosPorFecha.value.has("2026-08-25")).toBe(false);
+
+    getBloqueos.mockRejectedValueOnce(new Error("Fallo de bloqueos"));
+    await agenda.cargarBloqueos();
+    expect(agenda.errorBloqueos.value).toBe("Fallo de bloqueos");
+  });
+
+  it("exige mínimo 8 horas y sincroniza horas y días al guardar configuración", async () => {
+    const agenda = useAgenda();
+    agenda.form.horas_anticipacion_min = 4;
+
+    await agenda.guardarConfig();
+    expect(updateConfig).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalled();
+
+    updateConfig.mockResolvedValueOnce({
+      id: 1,
+      capacidad_minutos_dia: 480,
+      dias_anticipacion_min: 0,
+      horas_anticipacion_min: 8,
+      activo: true,
+      updated_at: "2026-08-16T12:00:00.000Z",
+    });
+    agenda.form.horas_anticipacion_min = 8;
+    await agenda.guardarConfig();
+
+    expect(updateConfig).toHaveBeenCalledWith({
+      capacidad_minutos_dia: 480,
+      horas_anticipacion_min: 8,
+      dias_anticipacion_min: 0,
+    });
   });
 });

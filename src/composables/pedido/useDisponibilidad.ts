@@ -42,9 +42,11 @@ export function useDisponibilidad(minutos: MaybeRefOrGetter<number> = 0) {
   const diasDisponibles = ref<DiaISO[]>([]);
   const diasDeshabilitados = ref<DiaISO[]>([]);
   const cargandoMes = ref(false);
+  const errorMes = ref("");
 
   const evaluacion = ref<DisponibilidadResponseDto | null>(null);
   const evaluando = ref(false);
+  const errorEvaluacion = ref("");
 
   // Acumuladores entre meses ya cargados (la lista blanca del calendario es la
   // unión de días disponibles de todos los meses consultados).
@@ -73,6 +75,7 @@ export function useDisponibilidad(minutos: MaybeRefOrGetter<number> = 0) {
     }
 
     cargandoMes.value = true;
+    errorMes.value = "";
     try {
       const respuesta = await disponibilidadApi.getDias(desde, hasta, toValue(minutos));
       if (!respuesta) return;
@@ -91,6 +94,8 @@ export function useDisponibilidad(minutos: MaybeRefOrGetter<number> = 0) {
       });
 
       volcarSets();
+    } catch {
+      errorMes.value = "No pudimos cargar la disponibilidad del mes. Intenta nuevamente.";
     } finally {
       cargandoMes.value = false;
     }
@@ -102,6 +107,9 @@ export function useDisponibilidad(minutos: MaybeRefOrGetter<number> = 0) {
     cacheMeses.clear();
     diasDisponibles.value = [];
     diasDeshabilitados.value = [];
+    evaluacion.value = null;
+    errorMes.value = "";
+    errorEvaluacion.value = "";
     void cargarMes(mesVisible.value);
   };
 
@@ -112,10 +120,13 @@ export function useDisponibilidad(minutos: MaybeRefOrGetter<number> = 0) {
     diasDisponibles.value = [];
     diasDeshabilitados.value = [];
     evaluacion.value = null;
+    errorMes.value = "";
+    errorEvaluacion.value = "";
     await cargarMes(mesVisible.value);
   };
 
   const evaluarFecha = useDebounceFn(async (fecha: DiaISO | null) => {
+    errorEvaluacion.value = "";
     if (!fecha) {
       evaluacion.value = null;
       return;
@@ -123,6 +134,9 @@ export function useDisponibilidad(minutos: MaybeRefOrGetter<number> = 0) {
     evaluando.value = true;
     try {
       evaluacion.value = await disponibilidadApi.evaluar(fecha, toValue(minutos));
+    } catch {
+      evaluacion.value = null;
+      errorEvaluacion.value = "No pudimos validar la capacidad de ese día. Intenta nuevamente.";
     } finally {
       evaluando.value = false;
     }
@@ -137,8 +151,10 @@ export function useDisponibilidad(minutos: MaybeRefOrGetter<number> = 0) {
     diasDisponibles,
     diasDeshabilitados,
     cargandoMes,
+    errorMes,
     evaluacion,
     evaluando,
+    errorEvaluacion,
     evaluarFecha,
     recargar,
   };

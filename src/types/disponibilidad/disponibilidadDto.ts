@@ -30,6 +30,7 @@ export interface DiasDisponibilidadResponseDto {
   hasta: string;
   min_fecha: string;
   dias_anticipacion_min: number;
+  horas_anticipacion_min?: number;
   capacidad_minutos_dia: number;
   dias: DiaDisponibilidadDto[];
 }
