@@ -147,6 +147,38 @@ describe("usePedidoAdminAcciones", () => {
     expect(toastError).toHaveBeenCalled();
   });
 
+  it("cotizar rechaza precios con más de 2 decimales", async () => {
+    const pedido = ref<PedidoDetalleDto | null>(basePedido({ estado: "COTIZANDO" }));
+    const acc = usePedidoAdminAcciones(() => pedido.value, () => {});
+
+    acc.abrirCotizar();
+    acc.fechaElegida.value = "2026-07-25";
+    acc.lineasCotizar.value[0].precio = 2342.65743;
+    await acc.cotizar();
+
+    expect(cotizarPedido).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalled();
+  });
+
+  it("cotizar acepta precios con hasta 2 decimales", async () => {
+    const detalleActualizado = basePedido({ estado: "ESPERANDO_ANTICIPO" });
+    cotizarPedido.mockResolvedValue(detalleActualizado);
+    const pedido = ref<PedidoDetalleDto | null>(basePedido({ estado: "COTIZANDO" }));
+    const acc = usePedidoAdminAcciones(() => pedido.value, () => {});
+
+    acc.abrirCotizar();
+    acc.fechaElegida.value = "2026-07-25";
+    acc.lineasCotizar.value[0].precio = "2342.65";
+    await acc.cotizar();
+
+    expect(cotizarPedido).toHaveBeenCalledWith(7, {
+      fecha_entrega_acordada: "2026-07-25",
+      lineas: [
+        { producto_pedido_id: 11, precio_fijado_admin: 2342.65, tiempo_total_estimado_minutos: 30 },
+      ],
+    });
+  });
+
   it("cotizar envía precio y tiempo por línea (omite el tiempo si queda vacío)", async () => {
     const detalleActualizado = basePedido({ estado: "ESPERANDO_ANTICIPO" });
     cotizarPedido.mockResolvedValue(detalleActualizado);
